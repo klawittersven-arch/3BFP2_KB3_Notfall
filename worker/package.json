@@ -1,0 +1,13 @@
+{
+  "name": "kb3-notfall-stunde",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare-Worker für die Beamer-Stunde KB III Woche 6 (Gruppen, Fortschritt, Handy-Check)",
+  "scripts": {
+    "dev": "wrangler dev --config ../wrangler.jsonc",
+    "deploy": "wrangler deploy --config ../wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
