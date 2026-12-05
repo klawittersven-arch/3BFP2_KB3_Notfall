@@ -48,3 +48,6 @@ button.antwort:active{background:#DDE8F3}
 .wahl button.gewaehlt{background:#1F4E78;color:#fff;border-color:#1F4E78}
 .frage-bestaetigen{background:#FFF2CC;border-radius:12px;padding:10px 12px;margin-top:12px}
 .zusatz{border:2px dashed #2E75B6}
+/* Gleicher Name schon im Raum: „Sind Sie das?“ */
+.namensfrage{margin:14px 0 6px;padding:12px 14px;border:2px solid #C55A11;border-radius:10px;background:#FFF4EA}
+.namensfrage p{margin:0 0 4px;font-weight:600}

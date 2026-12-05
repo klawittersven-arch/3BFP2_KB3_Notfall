@@ -68,7 +68,7 @@ docs/                ← alles, was GitHub Pages veröffentlicht
 worker/src/          ← Cloudflare-Worker: index.js (Räume, Anmeldung, Meldungen), stunde.js (Gruppen, Status)
 wrangler.jsonc       ← Cloudflare-Konfiguration (Projekt „kb3-notfall“)
 werkzeuge/           ← inhalt_gruppen.js (Texte der Gruppenblätter und der App), inhalte_bauen.js
-tests/               ← node --test tests/*.test.mjs
+tests/               ← node --test tests/*.test.mjs   (namen.test.mjs: Anmeldung nur mit Vorname, gleicher Name → Rückfrage, Stand geht nie zurück)
 ```
 
 ## Texte ändern

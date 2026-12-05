@@ -57,16 +57,38 @@
       var raum = raumFeld.value.trim(), v = vor.value.trim().replace(/\s+/g, ' '), n = nach.value.trim().toUpperCase();
       if (!/^\d{4}$/.test(raum)) { info.textContent = 'Bitte den vierstelligen Raumcode vom Beamer eingeben.'; return; }
       if (!/^[A-Za-zÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž -]{2,16}$/.test(v)) { info.textContent = 'Bitte Ihren Vornamen eingeben (nur Buchstaben).'; return; }
-      if (!/^[A-Za-zÄÖÜ]$/.test(n)) { info.textContent = 'Bitte den Anfangsbuchstaben Ihres Nachnamens eingeben.'; return; }
-      var name = v + ' ' + n + '.';
+      if (n && !/^[A-Za-zÄÖÜ]$/.test(n)) { info.textContent = 'Beim Nachnamen bitte nur den Anfangsbuchstaben eingeben.'; return; }
+      var name = v + (n ? ' ' + n + '.' : '');   // Vorname reicht; bei gleichem Namen fragt das Handy nach
       var klein = name.toLowerCase().replace(/[^a-zäöüß]/g, '').replace(/4/g, 'a');
       if (C.SPERRWOERTER.some(function (w) { return klein.indexOf(w) >= 0; })) { info.textContent = 'Bitte Ihren echten Vornamen eingeben.'; return; }
       knopf.disabled = true; info.textContent = 'Einen Moment …';
       s.raum = raum; s.name = name; s.geraeteId = s.geraeteId || zufallsId();
-      senden('/api/anmelden', { name: name }).then(function (x) {
+      (function los(bestaetigt) {
+      var k = { name: name };
+      if (bestaetigt) k.bestaetigt = true;
+      senden('/api/anmelden', k).then(function (x) {
+        if (x.status === 409 && x.d && x.d.grund === 'name') {
+          // Gleicher Name schon im Raum: „Sind Sie das?“
+          knopf.disabled = false; info.textContent = '';
+          var frage = el('div', { class: 'namensfrage' }, [
+            el('p', { text: 'Den Namen „' + (x.d.vorhanden || name) + '“ gibt es hier schon. Sind Sie das – zum Beispiel auf einem anderen Handy oder in einem anderen Browser?' }),
+            el('button', { class: 'gross', text: 'Ja, das bin ich', onclick: function () { frage.remove(); knopf.disabled = true; info.textContent = 'Einen Moment …'; los(true); } }),
+            el('button', { class: 'zweit', text: 'Nein, ich bin jemand anderes', onclick: function () {
+              frage.remove(); nach.focus(); info.textContent = 'Dann ergänzen Sie bitte den Anfangsbuchstaben Ihres Nachnamens.';
+            } })
+          ]);
+          var alteFrage = app.querySelector('.namensfrage'); if (alteFrage) alteFrage.remove();
+          knopf.parentNode.insertBefore(frage, knopf);
+          return;
+        }
+        if (x.status === 200 && x.d && typeof x.d.geraeteId === 'string' && /^[a-z0-9]{8,40}$/.test(x.d.geraeteId)) {
+          s.geraeteId = x.d.geraeteId;   // „Das bin ich“: Kennung des vorhandenen Eintrags übernehmen
+          if (x.d.ich && x.d.ich.name) s.name = x.d.ich.name;
+        }
         if (x.status === 200 && x.d.ok) { speichern(); verbinden(); s.stand = x.d; zeigen(); }
         else { knopf.disabled = false; info.textContent = x.status === 404 ? 'Diesen Raum gibt es nicht (mehr). Bitte den Code am Beamer prüfen.' : 'Das hat nicht geklappt. Bitte noch einmal versuchen.'; }
       }).catch(function () { knopf.disabled = false; info.textContent = 'Keine Verbindung. Bitte WLAN prüfen und noch einmal tippen.'; });
+      })(false);
     } });
     app.innerHTML = '';
     app.appendChild(el('section', { class: 'karte' }, [

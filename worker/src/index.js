@@ -9,12 +9,13 @@
  *   GET  /api/stand?raum=&schluessel=       Beamer-Stand (Reserve ohne Live-Verbindung)
  *   GET  /api/zustand?raum=&geraeteId=      Handy-Stand (Reserve)
  *   POST /api/lehrer   { raum, schluessel, typ, … }   folie, uhr, themen, einteilen, verschieben, ohneHandy, entfernen, status, vortrag
- *   POST /api/anmelden { raum, geraeteId, name }
+ *   POST /api/anmelden { raum, geraeteId, name, bestaetigt? }   gleicher Name schon im Raum → 409 { grund: 'name', vorhanden };
+ *                      mit bestaetigt („Das bin ich“) übernimmt das Handy den vorhandenen Eintrag → { geraeteId }
  *   POST /api/aktion   { raum, geraeteId, typ: 'abgeholt'|'fertig'|'bereit', wert }   Schritt der eigenen Gruppe
  *   POST /api/melden   { raum, geraeteId, name, check: { stand, gesamt, status, leben, neu }, fehler?, extra? }
  *   POST /api/stimme   { raum, geraeteId, antworten: { E1: 'N'|'G'|'K', … } }   Einstieg, ohne Namen
  *
- * Datensparsamkeit: Zufalls-Geräte-ID, Name (Vorname + Anfangsbuchstabe), Gruppe, Stand des Handy-Checks.
+ * Datensparsamkeit: Zufalls-Geräte-ID, Name (Vorname, ggf. + Anfangsbuchstabe), Gruppe, Stand des Handy-Checks.
  * Nach LEBENSDAUER_MINUTEN löscht ein Alarm den ganzen Raum. Alle Namen bekommt nur der Laptop mit dem
  * geheimen Schlüssel des Raums; ein Handy sieht nur die Namen der eigenen Gruppe.
  */
@@ -175,7 +176,7 @@ export default {
         } else if (weg === '/api/anmelden') {
           const name = namePruefen(d.name), geraeteId = String(d.geraeteId ?? '');
           if (!name || !ID_MUSTER.test(geraeteId)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-          erg = await stub.anmelden(geraeteId, name);
+          erg = await stub.anmelden(geraeteId, name, d.bestaetigt === true);
         } else if (weg === '/api/aktion') {
           const geraeteId = String(d.geraeteId ?? '');
           if (!ID_MUSTER.test(geraeteId) || !S.STATUS_FELDER.includes(d.typ)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
@@ -355,10 +356,25 @@ export class Raum extends DurableObject {
     return this.handyAnsicht(id, d);
   }
 
-  async anmelden(id, name) {
+  async anmelden(id, name, bestaetigt) {
     const d = await this.laden();
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (await this.ctx.storage.get('x:' + id)) return { ok: false, grund: 'entfernt' };
+    // Gleicher Name auf einem anderen Handy (zweiter Browser, Scanner-App …): erst nachfragen.
+    // „Das bin ich“ → dieses Handy übernimmt den vorhandenen Eintrag (gleiche Kennung, gleiche Gruppe, gleicher Stand).
+    const klein = name.toLocaleLowerCase('de');
+    let anderer = null;
+    for (const [gid, v] of d.geraete) if (gid !== id && String(v.name).toLocaleLowerCase('de') === klein) { anderer = gid; break; }
+    if (anderer && !bestaetigt) return { ok: false, grund: 'name', vorhanden: d.geraete.get(anderer).name };
+    if (anderer) {
+      const erg = await this.eintragen(anderer, d.geraete.get(anderer).name, d);
+      if (erg.ok) erg.geraeteId = anderer;
+      return erg;
+    }
+    return this.eintragen(id, name, d);
+  }
+
+  async eintragen(id, name, d) {
     let g = d.geraete.get(id);
     if (!g) {
       if (d.geraete.size >= MAX_GERAETE) return { ok: false, grund: 'voll' };
@@ -396,8 +412,13 @@ export class Raum extends DurableObject {
       e = { name: m.name };
     }
     const vorher = e.check && e.check.status;
-    if (m.check) e.check = { ...m.check, um: Date.now() };
-    if (m.fehler) e.fehler = m.fehler;
+    // Stand des Handy-Checks geht nie zurück: erneut geöffnet (0 von n) → bleibt „fertig“ bzw. beim höheren Stand
+    const alt = e.check;
+    const zurueck = alt && m.check && alt.gesamt === m.check.gesamt &&
+      (alt.stand > m.check.stand || (alt.status === 'fertig' && m.check.status !== 'fertig'));
+    if (m.check && !zurueck) e.check = { ...m.check, um: Date.now() };
+    else if (m.check) e.check = { ...alt, um: Date.now() };
+    if (m.fehler && !zurueck) e.fehler = m.fehler;
     if (m.extra !== undefined) e.extra = m.extra;
     e.um = Date.now();
     await this.ctx.storage.put('g:' + m.geraeteId, e);
