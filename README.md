@@ -127,7 +127,7 @@ Bilder in `docs/bilder/rea/` (mit ChatGPT erstellt, Figuren wie im Leitfall).
 | https://kb3-notfall.klawittersven.workers.dev/rea.html?teil=eth | Handy (QR-Code auf dem AB; Raumcode vom Beamer und Vorname eingeben) |
 
 Schnell-Quiz zum Antippen, 23 Fragen in zufälliger Reihenfolge: Krisenzeichen oder Warnzeichen? · Ressource oder Belastung –
-und welche der vier Fragen (Kraft, Angst, Behandlung, Freiheit)? · alte Prüffrage → neue Frage · Alkohol ·
+und welche TEAM-Frage (T – Trost, E – Entscheidung, A – Angst, M – Medizin)? · alte Prüffrage → TEAM-Frage · Alkohol ·
 Wiederholung (Schuchardt, normativ/nicht-normativ, Oser/Gmünder, Notfallseelsorge). Antworten erst nach kurzer Lesezeit;
 3 Herzen, ohne Herzen 15 s Lesepause und Neustart. Anmeldung wie immer: Vorname reicht, bei gleichem Vornamen Rückfrage.
 

@@ -1,12 +1,13 @@
 /* ETH (2. AJ) · Abschluss-Quiz „Krise und Glaube“ – Handy (QR-Code auf dem AB „Krise erkennen – Glauben einschätzen“).
- * Schnell-Quiz zum Antippen: Krisenzeichen oder Warnzeichen? · Ressource oder Belastung – und welche der vier Fragen? ·
+ * Schnell-Quiz zum Antippen: Krisenzeichen oder Warnzeichen? · Ressource oder Belastung – und welche TEAM-Frage? ·
  * alte Prüffrage → neue Frage · Alkohol · Wiederholung (Schuchardt, normativ, Oser/Gmünder, Notfallseelsorge).
  * Reihenfolge zufällig (Ketten bleiben zusammen). 3 Herzen; ohne Herzen 15 s Lesepause, dann Neustart.
  * Antworten erst nach kurzer Lesezeit möglich. Fortschritt geht an den Beamer (teil: 'eth'). */
 
 const KW = ['Krisenzeichen', 'Warnzeichen'];
 const RB = ['Ressource 💪', 'Belastung ⚠️'];
-const VIER = ['Kraft', 'Angst', 'Behandlung', 'Freiheit'];
+// Merkwort TEAM – immer in dieser Reihenfolge: Trost · Entscheidung · Angst · Medizin
+const TEAM = ['T – Trost', 'E – Entscheidung', 'A – Angst', 'M – Medizin'];
 
 export const ETH = {
   titel: 'Krise und Glaube – Quiz',
@@ -23,27 +24,27 @@ export const ETH = {
     // Ressource oder Belastung – und welche Frage? (Ketten aus zwei Schritten)
     { kette: [
       { id: 'rb1', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: RB, loesung: 0, warum: 'Das Gebet beruhigt – der Glaube hilft. Er ist eine Ressource.' },
-      { id: 'rb1f', frage: 'Welche der vier Fragen passt?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: VIER, loesung: 0, warum: 'Kraft: Der Glaube gibt Trost und Kraft.' },
+      { id: 'rb1f', frage: 'Welche TEAM-Frage passt?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: TEAM, loesung: 0, warum: 'T – Trost: Der Glaube gibt Trost und Kraft.' },
     ] },
     { kette: [
       { id: 'rb2', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: RB, loesung: 1, warum: 'Der Glaube macht Angst und Schuldgefühle. Er ist eine Belastung.' },
-      { id: 'rb2f', frage: 'Welche der vier Fragen passt?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: VIER, loesung: 1, warum: 'Angst: Macht der Glaube Angst, Schuld oder Scham?' },
+      { id: 'rb2f', frage: 'Welche TEAM-Frage passt?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: TEAM, loesung: 2, warum: 'A – Angst: Der Glaube macht Angst und Schuldgefühle.' },
     ] },
     { kette: [
       { id: 'rb3', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: RB, loesung: 1, warum: 'Ohne Insulin droht Lebensgefahr. Der Glaube ist hier eine Belastung.' },
-      { id: 'rb3f', frage: 'Welche der vier Fragen passt?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: VIER, loesung: 2, warum: 'Behandlung: Der Glaube hält von der Behandlung ab.' },
+      { id: 'rb3f', frage: 'Welche TEAM-Frage passt?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt nicht zur medizinischen Behandlung – er hält davon ab.' },
     ] },
     { kette: [
       { id: 'rb4', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: RB, loesung: 1, warum: 'Andere machen Druck. Der Glaube ist hier eine Belastung.' },
-      { id: 'rb4f', frage: 'Welche der vier Fragen passt?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: VIER, loesung: 3, warum: 'Freiheit: Der Mensch entscheidet nicht selbst – andere machen Druck.' },
+      { id: 'rb4f', frage: 'Welche TEAM-Frage passt?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: TEAM, loesung: 1, warum: 'E – Entscheidung: Der Mensch entscheidet nicht selbst – andere machen Druck.' },
     ] },
     { kette: [
       { id: 'rb5', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: RB, loesung: 0, warum: 'Glaube und Therapie passen zusammen. Der Glaube ist eine Ressource.' },
-      { id: 'rb5f', frage: 'Welche der vier Fragen passt?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: VIER, loesung: 2, warum: 'Behandlung: Der Glaube passt zur Behandlung.' },
+      { id: 'rb5f', frage: 'Welche TEAM-Frage passt?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt zur medizinischen Behandlung.' },
     ] },
     // Alte Prüffrage → neue Frage
-    { id: 'pf1', frage: 'Aus acht Prüffragen wurden vier. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Nebenwirkungen“', optionen: VIER.concat(['fällt weg']), loesung: 1, warum: 'Belastende „Nebenwirkungen“ des Glaubens sind Angst, Schuld oder Scham.' },
-    { id: 'pf2', frage: 'Aus acht Prüffragen wurden vier. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Dosis“', optionen: VIER.concat(['fällt weg']), loesung: 4, warum: '„Dosis“ fällt weg – sie passt nicht gut zum Glauben.' },
+    { id: 'pf1', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Nebenwirkungen“', optionen: TEAM.concat(['fällt weg']), loesung: 2, warum: 'A – Angst: Belastende „Nebenwirkungen“ des Glaubens sind Angst oder Schuld.' },
+    { id: 'pf2', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Dosis“', optionen: TEAM.concat(['fällt weg']), loesung: 4, warum: '„Dosis“ fällt weg – sie passt nicht gut zum Glauben.' },
     // Alkohol
     { id: 'al1', frage: 'Warum ist Alkohol in einer Krise keine gute Hilfe?', text: 'Wählen Sie die beste Begründung.', optionen: ['Er betäubt die Gefühle nur kurz – die Krise wird nicht bearbeitet.', 'Er macht müde – deshalb schläft man zu viel.', 'Er ist zu teuer.'], loesung: 0, warum: 'Das Problem bleibt, man bleibt in der Krise stecken. Es droht Abhängigkeit.', mischen: true },
     // Wiederholung
@@ -99,7 +100,7 @@ function zeigen() {
   if (o.fertig) {
     app.appendChild(el('section', { class: 'karte mitte' }, [
       el('div', { class: 'gross-emoji', text: '🎉' }), el('h2', { text: 'Geschafft!' }),
-      el('p', { text: 'Sie erkennen Krisenzeichen und Warnzeichen und können mit den vier Fragen einschätzen, ob der Glaube hilft oder belastet.' }),
+      el('p', { text: 'Sie erkennen Krisenzeichen und Warnzeichen und können mit den TEAM-Fragen einschätzen, ob der Glaube hilft oder belastet.' }),
       el('p', { class: 'klein', text: 'Schauen Sie jetzt zum Beamer.' }),
     ]));
     return;
