@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Rea-Team allein testen – 4 Handys</title>
+<style>
+  body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;background:#DDE3EA;color:#1E2B33}
+  header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#1F4E78;color:#fff}
+  header h1{font-size:19px;margin:0 8px 0 0}
+  header button{font:inherit;font-size:15px;font-weight:700;padding:8px 12px;border:0;border-radius:8px;background:#fff;color:#1F4E78;cursor:pointer}
+  header button.haupt{background:#FFD966;color:#3B2F00}
+  header button:disabled{opacity:.45;cursor:default}
+  #status{font-size:14px;opacity:.95;flex:1;min-width:220px}
+  .handys{display:flex;gap:12px;justify-content:center;padding:10px 10px 0}
+  .handy{display:flex;flex-direction:column;align-items:center}
+  .handy .kopf{font-size:14px;font-weight:700;margin:0 0 4px;padding:3px 10px;border-radius:12px;background:#fff}
+  .handy.leitung .kopf{background:#FFD966}
+  .handy .rahmen{overflow:hidden;border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.25);background:#fff}
+  .handy.leitung .rahmen{outline:4px solid #E0A800}
+  .handy iframe{width:375px;height:700px;border:0;transform-origin:0 0;display:block}
+  details{margin:12px 10px 10px}
+  summary{cursor:pointer;font-weight:700;font-size:15px;padding:6px 0}
+  .beamer{width:100%;height:70vh;border:0;border-radius:10px;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 Rea-Team allein testen</h1>
+  <button id="b-gruppen">🎲 Gruppe bilden</button>
+  <button id="b-runde" class="haupt">▶ Runde 1 starten</button>
+  <button id="b-stopp">⏹ Runde beenden</button>
+  <button id="b-neu">↺ Von vorn</button>
+  <span id="status">Die 4 Handys melden sich an …</span>
+</header>
+<div class="handys" id="handys"></div>
+<details open>
+  <summary>Beamer-Ansicht (wie in der Stunde – Bild vor jeder Runde, Uhr, Rangliste)</summary>
+  <iframe class="beamer" id="beamer" src="rea-beamer.html?test=b"></iframe>
+</details>
+<script type="module">
+/* Testseite ohne Server und ohne Bots: Diese Seite spielt den Worker (Stand im Speicher, Nachrichten per postMessage).
+ * Alle 4 Handys bedienen Sie selbst. Die Teamleitung wechselt wie in der Stunde zufällig von Runde zu Runde. */
+import * as R from './rea-spiel.js';
+const RAUM = '0000', SCHLUESSEL = 'TEST'.repeat(8);
+const NAMEN = ['Lea', 'Tom', 'Elif', 'Jonas'];
+let st = R.neuerStand();
+const verbunden = new Map();   // Fenster → { lehrer, id }
+for (const k of Object.keys(localStorage)) if (k.startsWith('kb3rea-t') || k.startsWith('kb3rea-beamer-t')) localStorage.removeItem(k);
+
+// Handys anlegen (Kennung 11–14, damit sich nichts mit der anderen Testseite mischt)
+const box = document.getElementById('handys');
+const handys = NAMEN.map((n, i) => {
+  const d = document.createElement('div'); d.className = 'handy';
+  d.innerHTML = '<div class="kopf">Handy ' + (i + 1) + ': ' + n + '</div><div class="rahmen"><iframe title="Handy ' + n + '"></iframe></div>';
+  box.appendChild(d);
+  const f = d.querySelector('iframe');
+  f.src = 'rea.html?test=' + (11 + i) + '&name=' + encodeURIComponent(n) + '&raum=' + RAUM + '&teil=rt';
+  return { d, f, kopf: d.querySelector('.kopf'), name: n };
+});
+
+// Größe: alle 4 Handys passen nebeneinander auf den Bildschirm
+function groesse() {
+  const s = Math.min(1, (window.innerWidth - 20 - 3 * 12) / (4 * 375), (window.innerHeight - 70) / 700);
+  for (const h of handys) {
+    h.f.style.transform = 'scale(' + s + ')';
+    h.d.querySelector('.rahmen').style.width = (375 * s) + 'px';
+    h.d.querySelector('.rahmen').style.height = (700 * s) + 'px';
+  }
+}
+window.addEventListener('resize', groesse); groesse();
+
+function senden(fenster, m) { fenster.postMessage(Object.assign({ kanal: 'rea' }, m), '*'); }
+function verteilen() {
+  const jetzt = Date.now();
+  for (const [f, v] of verbunden) {
+    if (v.lehrer) senden(f, { typ: 'stand', d: R.beamerAnsicht(st, jetzt, new Set(Object.keys(st.personen))) });
+    else if (v.id) senden(f, { typ: 'stand', d: st.entfernt[v.id] ? { ok: false, grund: 'entfernt' } : R.handyAnsicht(st, v.id, jetzt) });
+  }
+  kopfZeigen();
+}
+function antwort(weg, k) {
+  const jetzt = Date.now();
+  if (weg === '/raum') { return { status: 200, d: { ok: true, raum: RAUM, schluessel: SCHLUESSEL } }; }
+  if (weg === '/anmelden') {
+    const e = R.anmelden(st, k.geraeteId, k.name, !!k.bestaetigt, jetzt);
+    if (!e.ok) return { status: e.grund === 'name' ? 409 : 410, d: e };
+    return { status: 200, d: Object.assign(R.handyAnsicht(st, e.geraeteId, jetzt), { geraeteId: e.geraeteId }) };
+  }
+  if (weg === '/melden') return { status: 200, d: { ok: R.melden(st, k.geraeteId, k, jetzt) } };
+  if (weg === '/spiel') return { status: 200, d: R.spielen(st, k.geraeteId, { typ: k.typ, knopf: k.knopf }, jetzt) };
+  if (weg === '/lehrer') {
+    if (k.typ === 'neu') st = R.neuerStand();
+    const ok = k.typ === 'neu' || R.lehrer(st, k, jetzt);
+    return { status: ok ? 200 : 400, d: ok ? R.beamerAnsicht(st, jetzt, new Set(Object.keys(st.personen))) : { ok: false, grund: 'ungueltig' } };
+  }
+  return { status: 404, d: { ok: false } };
+}
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || m.kanal !== 'rea') return;
+  if (m.typ === 'verbinden') { verbunden.set(e.source, { lehrer: m.lehrer, id: m.geraeteId }); verteilen(); return; }
+  if (m.typ === 'senden') {
+    const a = antwort(m.weg, m.k || {});
+    senden(e.source, { typ: 'antwort', nr: m.nr, status: a.status, d: a.d });
+    if (m.weg === '/anmelden' && a.status === 200) {
+      const v = verbunden.get(e.source) || {};
+      verbunden.set(e.source, Object.assign(v, { id: a.d.geraeteId }));
+      vorbereiten();
+    }
+    setTimeout(verteilen, 20);
+  }
+});
+
+// Sobald alle 4 da sind: Beamer auf „Rea-Team“ und eine Gruppe bilden
+function vorbereiten() {
+  if (Object.keys(st.personen).length < 4 || st.rt) return;
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, Date.now());
+  R.lehrer(st, { typ: 'einteilen' }, Date.now());
+  setTimeout(verteilen, 50);
+}
+function lehrer(k) { R.lehrer(st, k, Date.now()); verteilen(); }
+
+// Knöpfe oben
+const bGruppen = document.getElementById('b-gruppen'), bRunde = document.getElementById('b-runde'), bStopp = document.getElementById('b-stopp');
+bGruppen.onclick = () => { if (st.phase !== 'rt') R.lehrer(st, { typ: 'phase', phase: 'rt' }, Date.now()); lehrer({ typ: 'einteilen' }); };
+bRunde.onclick = () => {
+  const nr = st.rt ? (st.rt.vorbereitet ? st.rt.runde : (st.rt.runde || 0) + 1) : 1;
+  if (nr > R.RUNDEN.length) { lehrer({ typ: 'phase', phase: 'rtergebnis' }); return; }
+  if (!st.rt || !st.rt.vorbereitet) R.lehrer(st, { typ: 'runde', nr }, Date.now());
+  lehrer({ typ: 'start' });
+};
+bStopp.onclick = () => lehrer({ typ: 'stopp' });
+document.getElementById('b-neu').onclick = () => location.reload();
+
+// Wer ist Teamleitung? Kopfzeile der Handys und Status oben
+function kopfZeigen() {
+  const rt = st.rt;
+  const grp = rt && rt.gruppen[0];
+  const r = grp && grp.r && grp.r.nr === rt.runde ? grp.r : null;
+  const idVon = new Map();
+  for (const [f, v] of verbunden) if (v.id) idVon.set(f, v.id);
+  for (const h of handys) {
+    const id = idVon.get(h.f.contentWindow);
+    const leitet = !!(r && id && r.leitung === id);
+    h.d.classList.toggle('leitung', leitet);
+    h.kopf.textContent = 'Handy ' + (handys.indexOf(h) + 1) + ': ' + h.name + (leitet ? ' 👑 Teamleitung' : '');
+  }
+  const status = document.getElementById('status');
+  const n = Object.keys(st.personen).length;
+  bGruppen.disabled = !!(rt && rt.laeuft) || n < 3;
+  bStopp.disabled = !(rt && rt.laeuft);
+  if (n < 4) { status.textContent = n + ' von 4 Handys angemeldet …'; bRunde.disabled = true; return; }
+  if (!rt || !rt.gruppen.length) { status.textContent = 'Alle angemeldet. Bilden Sie eine Gruppe.'; bRunde.disabled = true; return; }
+  if (rt.laeuft) {
+    const fertig = r && r.ende;
+    status.textContent = fertig ? 'Runde ' + rt.runde + ' geschafft! Beenden Sie die Runde.' : 'Runde ' + rt.runde + ' läuft: Die Teamleitung (gelb) gibt Anweisungen, die anderen tippen „Verstanden“ und den richtigen Knopf.';
+    bRunde.disabled = true;
+    bStopp.textContent = fertig ? '✔ Runde abschließen' : '⏹ Runde beenden';
+    return;
+  }
+  bStopp.textContent = '⏹ Runde beenden';
+  const naechste = rt.vorbereitet ? rt.runde : (rt.runde || 0) + 1;
+  bRunde.disabled = false;
+  if (naechste > R.RUNDEN.length) { bRunde.textContent = '🏆 Rangliste zeigen'; status.textContent = 'Alle 3 Runden gespielt.'; return; }
+  bRunde.textContent = '▶ Runde ' + naechste + ' starten';
+  status.textContent = 'Bereit für Runde ' + naechste + ' (' + R.RUNDEN[naechste - 1].ort + ').';
+}
+setInterval(kopfZeigen, 1000);
+</script>
+</body>
+</html>

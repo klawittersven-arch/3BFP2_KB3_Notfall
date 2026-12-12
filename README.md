@@ -110,6 +110,7 @@ das Handy merkt sich beides. Jede Klasse hat einen festen Raum (`k1`, `k2`), der
 Nutzung gelöscht wird. Am Beamer: ☰ → „Neu beginnen“ löscht alle Namen und Ergebnisse (z. B. nach einem Test), „Andere Klasse“
 wechselt die Klasse. Solange der Beamer auf „Start“ steht, startet auf dem Handy der Teil aus dem QR-Code; schaltet die Lehrkraft
 am Beamer weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3 bleibt immer bei Sauerstoff.
+| …/rea-team-test.html | **Rea-Team allein testen**: 4 Handys nebeneinander, alle selbst bedienen (keine simulierten Mitspieler), Beamer darunter; Knöpfe oben für Gruppe und Runden. |
 | …/rea-test.html | **Testseite**: Beamer + 4 Handys in einem Fenster, ohne Server. „Sie“ sind Teamleitung, Tom, Elif und Jonas spielen im Rea-Team automatisch. |
 
 Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·
