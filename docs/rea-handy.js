@@ -464,6 +464,8 @@ function rtSpielen(daten) {
     if (x.d && x.d.ergebnis === 'falsch') { rtFeedback = { art: 'schlecht', bis: Date.now() + 1500 }; vibrieren([80, 60, 80]); }
     else if (x.d && x.d.ergebnis === 'richtig') { rtFeedback = { art: 'gut', bis: Date.now() + 900 }; vibrieren(30); }
     else if (x.d && x.d.ergebnis === 'gesperrt') { rtFeedback = { art: 'gesperrt', bis: Date.now() + 2500 }; }
+    else if (x.d && (x.d.ergebnis === 'warten' || x.d.ergebnis === 'nochnicht')) { rtFeedback = { art: 'warten', bis: Date.now() + 2500 }; }
+    else if (x.d && x.d.ergebnis === 'start') { vibrieren(30); }
     rtZeigen();
   }).catch(() => {});
 }
@@ -497,7 +499,7 @@ function rtZeigen() {
       R ? el('img', { class: 'bildkarte', src: R.bild, alt: '' }) : null,
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
-      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie immer den Namen und die Aufgabe. Ihr Team tippt erst „Verstanden“, dann den Knopf.' : 'Wichtig: Warten Sie auf die Anweisung der Teamleitung. Sagen Sie laut „Verstanden!“, tippen Sie „Verstanden“ und dann den richtigen Knopf.' }),
+      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, welche Aufgabe Sie ansagen. Sagen Sie jede Aufgabe laut an – wer zuständig ist, meldet sich.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihrer Rolle? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
     ]));
     return;
@@ -514,13 +516,46 @@ function rtZeigen() {
     ]));
     return;
   }
+  // Start: „Ich leite!“ – „Verstanden!“
+  if (r.angetreten === false) {
+    const box = el('section', { class: 'karte mitte' });
+    box.appendChild(el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Start' }), el('span', { text: '⏱ ' + mmss(jetzt() - r.start) })]));
+    box.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
+    if (rtFeedback && rtFeedback.bis > Date.now()) {
+      box.appendChild(el('div', { class: 'rueck schlecht', text: 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' }));
+      setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
+    }
+    if (r.rolle === 'L') {
+      if (!r.ichLeite) {
+        box.appendChild(el('p', { style: 'font-size:18px', text: 'Übernehmen Sie die Leitung: Sagen Sie laut „Ich leite!“ und tippen Sie.' }));
+        box.appendChild(el('button', { class: 'verstanden', text: '🧭 Ich leite!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'ichleite' }); } }));
+      } else {
+        box.appendChild(el('p', { style: 'font-size:18px', text: 'Warten Sie, bis alle „Verstanden!“ sagen und tippen.' }));
+        box.appendChild(el('p', { class: 'klein', text: 'Noch nicht bestätigt: ' + (r.offen.join(', ') || '–') }));
+      }
+    } else if (!r.ichLeite) {
+      box.appendChild(el('p', { style: 'font-size:18px', text: 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' }));
+    } else if (!r.ichBestaetigt) {
+      box.appendChild(el('p', { style: 'font-size:18px', text: 'Die Teamleitung hat „Ich leite!“ gesagt. Antworten Sie laut und tippen Sie:' }));
+      box.appendChild(el('button', { class: 'verstanden', text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
+    } else {
+      box.appendChild(el('p', { style: 'font-size:18px', text: 'Gut! Gleich geht es los – die anderen bestätigen noch.' }));
+    }
+    const feed0 = el('ul', { class: 'feed' });
+    r.meldungen.slice().reverse().slice(0, 3).forEach((m) => feed0.appendChild(el('li', { class: m.art, text: m.text })));
+    box.appendChild(feed0);
+    app.appendChild(box);
+    const uhr0 = box.querySelector('.uhrzeile');
+    uhrTimer = setInterval(() => { uhr0.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start); }, 500);
+    return;
+  }
   // Runde läuft
   const sek = el('section', { class: 'karte' });
   const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Schritt ' + (r.schritt + 1) + '/' + r.gesamt }), el('span', { text: '' })]);
   sek.appendChild(uhr);
   sek.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
   if (rtFeedback && rtFeedback.bis > Date.now()) {
-    sek.appendChild(el('div', { class: 'rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: rtFeedback.art === 'gut' ? '✔ Richtig!' : rtFeedback.art === 'gesperrt' ? 'Erst die Anweisung abwarten und „Verstanden“ tippen.' : '✘ Das war nicht richtig: +10 Sekunden.' }));
+    sek.appendChild(el('div', { class: 'rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: rtFeedback.art === 'gut' ? '✔ Richtig!' : rtFeedback.art === 'gesperrt' ? 'Erst die Anweisung abwarten und „Verstanden“ tippen.' : rtFeedback.art === 'warten' ? 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' : '✘ Das war nicht richtig: +10 Sekunden.' }));
     setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
   }
   if (r.aed) sek.appendChild(el('div', { class: 'aed', html: '<b>⚡ AED:</b> ' + r.aed.replace(/[<>&]/g, '') }));
@@ -530,13 +565,7 @@ function rtZeigen() {
   sek.appendChild(feed);
   let tippBox = null;
   if (r.rolle === 'L') {
-    const team = el('div', { class: 'teamchips' }, r.team.filter((m) => m.rolle !== 'L').map((m) => {
-      const ro = ROLLEN[m.rolle] || ROLLEN.H;
-      return el('span', { class: 'teamchip ' + m.rolle, text: ro.emoji + ' ' + m.name + ' – ' + ro.name });
-    }));
-    sek.appendChild(el('p', { style: 'margin:8px 0 2px;font-weight:700', text: 'Sagen Sie immer Name + Aufgabe:' }));
-    sek.appendChild(team);
-    tippBox = el('div', { class: 'tipp', hidden: true });
+    tippBox = el('div', { class: 'tipp ansage', hidden: true });
     sek.appendChild(tippBox);
     sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: 'Das machen Sie selbst:' }));
     sek.appendChild(el('div', { class: 'knoepfe' }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
@@ -561,11 +590,20 @@ function rtZeigen() {
     uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + (r.straf ? ' +' + r.straf + ' s' : '');
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
-        tippBox.hidden = false;
-        const ro = ROLLEN[r.tipp.rolle] || ROLLEN.H;
-        tippBox.innerHTML = '';
-        tippBox.appendChild(el('b', { text: '💡 Tipp: ' }));
-        tippBox.appendChild(document.createTextNode(r.tipp.selbst ? 'Sie selbst sind dran: „' + r.tipp.text + '“.' : 'Sagen Sie: „' + r.tipp.name + ', …!“ – ' + ro.name + ': „' + r.tipp.text + '“.'));
+        if (tippBox.dataset.text !== r.tipp.text + r.tipp.selbst) {
+          tippBox.dataset.text = r.tipp.text + r.tipp.selbst;
+          tippBox.hidden = false;
+          tippBox.innerHTML = '';
+          if (r.tipp.selbst) {
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Jetzt sind Sie selbst dran:' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: r.tipp.text }));
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Tippen Sie unten auf diesen Knopf.' }));
+          } else {
+            tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – sonst nachfragen.' }));
+          }
+        }
       } else tippBox.hidden = true;
     }
     if (r.rolle !== 'L' && r.frei && r.frei > jetzt()) {

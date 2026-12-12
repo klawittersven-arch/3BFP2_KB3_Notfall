@@ -336,7 +336,7 @@ export function rundeVorbereiten(st, nr) {
     if (!v) { g.r = null; continue; }
     const knoepfe = {};
     for (const id of Object.keys(v.rollen)) knoepfe[id] = knoepfeFuer(v.rollen[id], v.rollen);
-    g.r = { nr, leitung: v.leitung, rollen: v.rollen, knoepfe, schritt: 0, start: null, ende: null, straf: 0, frei: {}, meldungen: [], aed: null, seit: null, fehler: {}, zeiten: {} };
+    g.r = { nr, leitung: v.leitung, rollen: v.rollen, knoepfe, schritt: 0, start: null, ende: null, straf: 0, frei: {}, meldungen: [], aed: null, seit: null, fehler: {}, zeiten: {}, ichLeite: false, bestaetigt: {}, angetreten: false };
   }
   return true;
 }
@@ -380,6 +380,25 @@ export function spielen(st, id, a, jetzt) {
   const r = g.r;
   const rolle = r.rollen[id];
   if (!rolle) return { ok: false, grund: 'ungueltig' };
+  const name = st.personen[id] ? st.personen[id].name : 'Jemand';
+  // Start jeder Runde: Teamleitung sagt „Ich leite!“, alle anderen „Verstanden!“ – erst dann geht es los
+  if (r.angetreten === false) {
+    if (a.typ === 'ichleite' && rolle === 'L') {
+      if (!r.ichLeite) { r.ichLeite = true; r.meldungen.push({ text: name + ': „Ich leite!“', art: 'wendung' }); }
+    } else if (a.typ === 'verstanden' && rolle !== 'L') {
+      if (!r.ichLeite) return { ok: true, ergebnis: 'warten' };
+      if (!r.bestaetigt[id]) { r.bestaetigt[id] = true; r.meldungen.push({ text: name + ': „Verstanden!“', art: 'ok' }); }
+    } else {
+      return { ok: true, ergebnis: 'nochnicht' };
+    }
+    const andere = Object.keys(r.rollen).filter((m) => r.rollen[m] !== 'L');
+    if (r.ichLeite && andere.every((m) => r.bestaetigt[m])) {
+      r.angetreten = true; r.seit = jetzt;
+      r.meldungen.push({ text: 'Alle sind bereit. Los geht’s!', art: 'wendung' });
+    }
+    return { ok: true, ergebnis: 'start' };
+  }
+  if (a.typ === 'ichleite') return { ok: true };
   if (a.typ === 'verstanden') {
     if (rolle === 'L') return { ok: true };
     r.frei[id] = jetzt + FREIGABE_MS;
@@ -448,11 +467,13 @@ function rtFuerHandy(st, id, jetzt) {
       knoepfe: (r.knoepfe[id] || []).map((k) => ({ k, text: KNOEPFE[k].text })),
       frei: r.frei[id] || 0, start: r.start, ende: r.ende, straf: r.straf, schritt: r.schritt, gesamt: schritte.length,
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
+      angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
+      offen: r.angetreten === false ? Object.keys(r.rollen).filter((m) => r.rollen[m] !== 'L' && !(r.bestaetigt && r.bestaetigt[m])).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
     };
-    // Nur die Teamleitung bekommt nach 15 s ohne Fortschritt einen Tipp
-    if (rolle === 'L' && sch && r.start != null && !r.ende) {
+    // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist
+    if (rolle === 'L' && sch && r.start != null && !r.ende && r.angetreten !== false) {
       const wer = personFuerRolle(r.rollen, sch.rolle);
-      aus.r.tipp = { ab: r.seit + TIPP_NACH_MS, selbst: wer === id, name: wer && st.personen[wer] ? st.personen[wer].name : '', rolle: r.rollen[wer], text: KNOEPFE[sch.knopf].text };
+      aus.r.tipp = { ab: r.seit, selbst: wer === id, text: KNOEPFE[sch.knopf].text };
     }
   }
   return aus;
@@ -483,7 +504,7 @@ export function beamerAnsicht(st, jetzt, online) {
         const gesamt = r ? schritteFuer(r.nr, g).length : 0;
         return {
           id: g.id, ...team(g, i), mitglieder: g.mitglieder, ergebnisse: g.ergebnisse,
-          r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
+          r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
         };
       }),
       rangliste: rangliste(st),

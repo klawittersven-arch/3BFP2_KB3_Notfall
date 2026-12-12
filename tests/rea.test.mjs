@@ -34,6 +34,18 @@ function spieleDurch(n, falschEinmal) {
     pruefe(R.lehrer(st, { typ: 'runde', nr }, t), 'Runde ' + nr + ' vorbereiten');
     pruefe(R.lehrer(st, { typ: 'start' }, t), 'Runde ' + nr + ' starten');
     for (const g of st.rt.gruppen) {
+      // Start-Handschlag: vorher geht kein Schritt
+      const andere = Object.keys(g.r.rollen).filter((m) => g.r.rollen[m] !== 'L');
+      const s0 = R.RUNDEN[nr - 1].schritte[0];
+      pruefe(R.spielen(st, R.personFuerRolle(g.r.rollen, s0.rolle), { typ: 'knopf', knopf: s0.knopf }, t).ergebnis === 'nochnicht', 'vor „Ich leite!“ kein Schritt');
+      pruefe(R.spielen(st, andere[0], { typ: 'verstanden' }, t).ergebnis === 'warten', '„Verstanden“ erst nach „Ich leite!“');
+      const hv0 = R.handyAnsicht(st, g.r.leitung, t);
+      pruefe(hv0.rt.r.angetreten === false && !hv0.rt.r.tipp, 'vor dem Start keine Ansage');
+      R.spielen(st, g.r.leitung, { typ: 'ichleite' }, t);
+      andere.forEach((m, i) => { R.spielen(st, m, { typ: 'verstanden' }, t); if (i < andere.length - 1) pruefe(!g.r.angetreten, 'wartet auf alle'); });
+      pruefe(g.r.angetreten === true, 'Team angetreten');
+      const hv1 = R.handyAnsicht(st, g.r.leitung, t);
+      pruefe(hv1.rt.r.tipp && hv1.rt.r.tipp.ab <= t && !('name' in hv1.rt.r.tipp) && !('rolle' in hv1.rt.r.tipp), 'Ansage sofort, ohne Namen und Rolle');
       let sicherheit = 0, fehlerGemacht = false;
       while (!g.r.ende && sicherheit++ < 60) {
         const schritte = R.RUNDEN[nr - 1].schritte.filter((s) => !s.nurMitH || Object.values(g.r.rollen).includes('H'));
@@ -92,10 +104,12 @@ spieleDurch(7, true);
   R.lehrer(st, { typ: 'runde', nr: 1 }, 0); R.lehrer(st, { typ: 'start' }, 0);
   const g = st.rt.gruppen[0];
   const l = g.r.leitung;
+  R.spielen(st, l, { typ: 'ichleite' }, 50);
+  for (const m of Object.keys(g.r.rollen)) if (m !== l) R.spielen(st, m, { typ: 'verstanden' }, 50);
   const e = R.spielen(st, l, { typ: 'knopf', knopf: 'puls_hand' }, 100);
   pruefe(e.ergebnis === 'falsch' && g.r.straf === R.STRAFE_S, 'Teamleitung: falscher Knopf = Strafe');
   const tipp = R.handyAnsicht(st, l, 100).rt.r.tipp;
-  pruefe(tipp && tipp.selbst && tipp.ab > 100, 'Tipp kommt erst später');
+  pruefe(tipp && tipp.selbst && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort: selbst ansprechen');
 }
 
 /* ---------- Name doppelt ---------- */

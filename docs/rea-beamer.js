@@ -340,6 +340,9 @@ function rtSeite(st) {
       const rolle = r && r.rollen ? r.rollen[id] : null;
       kasten.appendChild(el('div', { class: 'm' + (rolle === 'L' ? ' leitung' : ''), title: rt.laeuft ? '' : 'Klick: in die nächste Gruppe', onclick: () => { if (!rt.laeuft) lehrer({ typ: 'verschieben', id }); } }, [(rolle ? (ROLLEN[rolle] || {}).emoji + ' ' : '') + (n[id] || '?') + (rolle === 'L' ? ' (Teamleitung)' : '')]));
     }
+    if (r && r.start != null && r.angetreten === false) {
+      kasten.appendChild(el('div', { class: 'klein', style: 'font-weight:700', text: r.ichLeite ? '🧭 „Ich leite!“ – warten auf „Verstanden!“' : '⏳ Start: Wer sagt „Ich leite!“?' }));
+    }
     if (r && r.start != null) {
       const ende = r.ende || jetzt();
       kasten.appendChild(el('div', { class: 'spur' }, [el('div', { style: 'width:' + Math.round(100 * r.schritt / r.gesamt) + '%' })]));

@@ -101,6 +101,12 @@ setInterval(() => {
   for (const g of st.rt.gruppen) {
     const r = g.r;
     if (!r || r.ende || r.start == null) continue;
+    if (r.angetreten === false) {   // Start: „Ich leite!“ – „Verstanden!“
+      const istSie = (id) => st.personen[id] && st.personen[id].name === 'Sie';
+      if (!r.ichLeite && !istSie(r.leitung) && jetzt - r.start > 2000) { R.spielen(st, r.leitung, { typ: 'ichleite' }, jetzt); geaendert = true; }
+      else if (r.ichLeite) for (const m of Object.keys(r.rollen)) if (r.rollen[m] !== 'L' && !istSie(m) && !r.bestaetigt[m]) { R.spielen(st, m, { typ: 'verstanden' }, jetzt); geaendert = true; }
+      continue;
+    }
     const mitH = Object.values(r.rollen).includes('H');
     const sch = R.RUNDEN[r.nr - 1].schritte.filter((s) => !s.nurMitH || mitH)[r.schritt];
     if (!sch) continue;

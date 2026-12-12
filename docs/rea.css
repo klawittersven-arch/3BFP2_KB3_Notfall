@@ -63,3 +63,6 @@
 @media (orientation: landscape) and (max-height: 520px){
   .nur-quer{display:block;position:sticky;top:44px;z-index:4;margin:8px 0;padding:10px 12px;border-radius:10px;background:#FFF2CC;border:2px solid #E0A800;font-weight:700;font-size:16px;color:#5A4500}
 }
+/* Rea-Team: Ansage für die Teamleitung (sofort sichtbar) */
+.tipp.ansage{background:#FFF2CC;border:2px solid #E0A800;border-radius:12px;padding:10px 12px;margin:10px 0 4px}
+.tipp.ansage .ansage-text{font-size:21px;font-weight:800;color:#3B2F00;margin:4px 0}
