@@ -148,7 +148,7 @@ function zeigen(neu) {
   // Module mit eigenem Ablauf nur bei Wechsel neu aufbauen (sonst springt die Seite)
   if (modul === 'tag') { if (wechsel || neu) tagZeigen(); return; }
   if (modul === 'takt1' || modul === 'takt2') { if (wechsel || neu) taktZeigen(modul === 'takt1' ? 1 : 2); return; }
-  if (modul === 'o2') { if (wechsel || neu) o2Zeigen({ app, el, melden, lesezeit, mischen }); return; }
+  if (modul === 'o2') { if (wechsel || neu) o2Zeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-o2' }); return; }
   if (modul === 'rt') { rtZeigen(); return; }
   app.innerHTML = '';
   if (modul === 'taktergebnis') { taktErgebnisZeigen(); return; }

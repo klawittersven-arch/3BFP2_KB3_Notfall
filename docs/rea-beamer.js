@@ -1,7 +1,11 @@
 /* KB III · Reanimation – Beamer (Laptop der Lehrkraft).
  * Reiter unten: Start · Christins Tag · Takt 1 · Takt 2 · Takt-Ergebnis · Jacke · Rea-Team · Rangliste · AB 3.
  * Lehrkraft-Funktionen ohne PIN (der Beamer-Link geht nicht an die SuS). */
-import { TAG, TAKT, JACKE } from './rea-inhalte.js';
+import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
+
+// Lesbare Namen für „Häufige Fehler“ bei AB 3
+const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
+for (const f of O2.flow.faelle) O2_NAMEN[f.id] = 'Flowmeter: ' + f.patient + (f.loesung === 'arzt' ? ' (Ärztin informieren)' : '');
 import { RUNDEN, ROLLEN, KNOEPFE } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 
@@ -381,7 +385,7 @@ function o2Seite(st) {
   const zaehl = {};
   for (const p of st.personen) if (p.o2 && p.o2.fehler) for (const k of Object.keys(p.o2.fehler)) zaehl[k] = (zaehl[k] || 0) + p.o2.fehler[k];
   const top = Object.keys(zaehl).sort((a, c) => zaehl[c] - zaehl[a]).slice(0, 5);
-  if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: (window.O2_NAMEN && window.O2_NAMEN[k]) || k }), el('b', { text: zaehl[k] + '×' })])))));
+  if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: O2_NAMEN[k] || k }), el('b', { text: zaehl[k] + '×' })])))));
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menue.hidden = true; if (e.key === 'q' || e.key === 'Q') qrGross(); });

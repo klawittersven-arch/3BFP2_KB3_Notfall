@@ -147,3 +147,50 @@ export const JACKE = {
     ende: 'Geschafft! Wie anstrengend war das? Wann sind Sie langsamer geworden?',
   },
 };
+
+/* ---------------- AB 3: Sauerstoff – „Für die Schnellen“ ---------------- */
+// Suchbilder: Gefahren als Rechtecke in Prozent des Bildes (x1, y1, x2, y2). Fehltipp = 1 Herz.
+export const O2 = {
+  titel: 'Sauerstoff – Für die Schnellen',
+  herzen: 3,
+  suchbilder: [
+    {
+      id: 's1', titel: 'Suchbild 1: Im Krankenhaus', bild: 'bilder/rea/such1.jpg',
+      text: 'Herr Kraus bekommt Sauerstoff. Finden Sie die 6 Gefahren und tippen Sie darauf. Vorsicht: Ein Tipp auf etwas Harmloses kostet ein Herz. Tipp: Handy quer halten.',
+      gefahren: [
+        { id: 'kerzen', name: 'Brennende Kerzen', warum: 'Offenes Feuer: Sauerstoff lässt Feuer viel stärker brennen.', r: [8, 26, 24.5, 44] },
+        { id: 'rauchen', name: 'Zigarette', warum: 'Rauchen ist bei Sauerstoffgabe verboten – Brandgefahr!', r: [83, 6, 97, 30] },
+        { id: 'vaseline', name: 'Vaseline an der Nase', warum: 'Fett und Öl können mit Sauerstoff brennen. Nur fettfreie Nasenpflege!', r: [47, 17, 57, 48] },
+        { id: 'flasche', name: 'Flasche nicht gesichert', warum: 'Sauerstoffflaschen müssen gegen Umfallen gesichert sein.', r: [0.5, 36, 14, 95] },
+        { id: 'heizung', name: 'Heizlüfter neben der Flasche', warum: 'Keine Wärmequellen in der Nähe von Sauerstoff.', r: [14, 60, 27, 87] },
+        { id: 'schlauch', name: 'Schlauch auf dem Boden', warum: 'Der Schlauch darf nicht auf dem Boden liegen: Stolperfalle!', r: [26, 77, 70, 99] },
+      ],
+    },
+    {
+      id: 's2', titel: 'Suchbild 2: Zu Hause', bild: 'bilder/rea/such2.jpg',
+      text: 'Herr Kraus ist wieder zu Hause. Er bekommt Sauerstoff aus einem Sauerstoffkonzentrator. Finden Sie die 6 Gefahren!',
+      gefahren: [
+        { id: 'kamin', name: 'Gerät direkt am Kamin', warum: 'Keine Wärmequellen und kein offenes Feuer in der Nähe von Sauerstoff.', r: [0.5, 33, 24.5, 84] },
+        { id: 'kerzen2', name: 'Brennende Kerzen', warum: 'Offenes Feuer: Sauerstoff lässt Feuer viel stärker brennen.', r: [55, 47, 71, 66] },
+        { id: 'rauchen2', name: 'Herr Kraus raucht', warum: 'Rauchen ist bei Sauerstoffgabe verboten – auch zu Hause!', r: [34, 17, 42.5, 33], rs: [[42, 59, 49.5, 68]] },
+        { id: 'schlauch2', name: 'Schlauch quer über den Boden', warum: 'Stolperfalle! Der Schlauch soll nicht quer durch den Raum liegen.', r: [74, 54.5, 93.5, 75], rs: [[63, 75, 82, 99.5]] },
+        { id: 'gasherd', name: 'Gasherd mit offener Flamme', warum: 'Offenes Feuer in der Nähe von Sauerstoff ist gefährlich.', r: [68.5, 18, 79.5, 30] },
+        { id: 'flasche2', name: 'Flasche nicht gesichert', warum: 'Auch zu Hause muss eine Sauerstoffflasche gegen Umfallen gesichert sein.', r: [79.5, 18, 89.5, 54.5] },
+      ],
+    },
+  ],
+  flow: {
+    titel: 'Flowmeter: Den Zielbereich treffen',
+    text: 'Stellen Sie den Sauerstoff so ein, wie die Ärztin es angeordnet hat. Warten Sie nach jeder Änderung, bis sich die Sättigung eingestellt hat.',
+    faelle: [
+      { id: 'f1', patient: 'Frau Yilmaz (68), Lungenentzündung', min: 1, max: 4, zielVon: 92, zielBis: 96, start: 0, basis: 89, plus: 2.5, loesung: 'einstellen',
+        tipp: 'Zielbereich 92–96 %: z. B. 2 l/min.' },
+      { id: 'f2', patient: 'Herr Kraus (74), COPD', min: 1, max: 2, zielVon: 88, zielBis: 92, start: 0, basis: 85, plus: 3, loesung: 'einstellen',
+        tipp: 'Bei COPD ist der Zielbereich niedriger: 88–92 %.' },
+      { id: 'f3', patient: 'Frau Yilmaz – eine Stunde später', min: 1, max: 4, zielVon: 92, zielBis: 96, start: 4, basis: 89, plus: 2.5, loesung: 'einstellen',
+        tipp: 'Die Sättigung ist zu hoch. Weniger Sauerstoff – aber nicht unter 1 l/min.' },
+      { id: 'f4', patient: 'Herr Kraus – am Abend', min: 1, max: 2, zielVon: 88, zielBis: 92, start: 2, basis: 80, plus: 3, loesung: 'arzt',
+        tipp: 'Mehr als 2 l/min ist nicht angeordnet. Wenn der Zielbereich nicht erreicht wird: Ärztin informieren!' },
+    ],
+  },
+};
