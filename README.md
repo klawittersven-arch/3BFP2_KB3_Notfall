@@ -116,3 +116,23 @@ Runde 3 Frau Lutz im Bad (Schock, Wechsel bei der Herzdruckmassage).
 Dateien: `docs/rea-*.js` (Handy, Beamer, Inhalte, Spiellogik, Verbindung, AB 3), `worker/src/rea.js` (Durable Object „ReaRaum“,
 Wege `/api/r/…`), Test: `node tests/rea.test.mjs`. Die Spiellogik `docs/rea-spiel.js` benutzen Worker und Testseite gemeinsam.
 Bilder in `docs/bilder/rea/` (mit ChatGPT erstellt, Figuren wie im Leitfall).
+
+---
+
+# ETH (2. AJ) – Quiz „Krise und Glaube“ (Abschlussaufgabe auf dem AB „Krise erkennen – Glauben einschätzen“)
+
+| Adresse | wofür |
+|---|---|
+| https://kb3-notfall.klawittersven.workers.dev/rea-beamer.html?nur=eth | **Beamer** (Laptop) – „Neuen Raum starten“, zeigt nur das ETH-Quiz |
+| https://kb3-notfall.klawittersven.workers.dev/rea.html?teil=eth | Handy (QR-Code auf dem AB; Raumcode vom Beamer und Vorname eingeben) |
+
+Schnell-Quiz zum Antippen, 23 Fragen in zufälliger Reihenfolge: Krisenzeichen oder Warnzeichen? · Ressource oder Belastung –
+und welche der vier Fragen (Kraft, Angst, Behandlung, Freiheit)? · alte Prüffrage → neue Frage · Alkohol ·
+Wiederholung (Schuchardt, normativ/nicht-normativ, Oser/Gmünder, Notfallseelsorge). Antworten erst nach kurzer Lesezeit;
+3 Herzen, ohne Herzen 15 s Lesepause und Neustart. Anmeldung wie immer: Vorname reicht, bei gleichem Vornamen Rückfrage.
+
+Beamer: Fortschritt je Person, Medaillen nach Reihenfolge des Fertigwerdens (🏆 🥇 🥈 🥉 👍), Klick auf einen Namen:
+⛔ keine Medaille oder entfernen; rechts die häufigsten Fehler. Läuft im selben Worker wie die Reanimation (Raum-Typ „ReaRaum“, Teil `eth`).
+
+Dateien: `docs/eth-quiz.js` (Inhalte und Ablauf am Handy), Anschluss in `docs/rea-handy.js`, `docs/rea-beamer.js`
+(`?nur=eth`), `docs/rea-spiel.js` (Meldung `teil: 'eth'`). Test: `node tests/eth.test.mjs`.

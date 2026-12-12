@@ -1,14 +1,17 @@
 /* KB III · Reanimation – Handy der Schülerinnen und Schüler.
  * Folgt dem Beamer: Anmeldung → Christins Tag → Takt-Trainer (Runde 1 und 2) → (Jacke) → Rea-Team → AB 3.
- * Mit ?teil=o2 (QR-Code auf AB 3) startet direkt „Für die Schnellen“ (Sauerstoff). */
+ * Mit ?teil=o2 (QR-Code auf AB 3) startet direkt „Für die Schnellen“ (Sauerstoff).
+ * Mit ?teil=eth (QR-Code auf dem ETH-AB „Krise erkennen – Glauben einschätzen“) startet das ETH-Quiz „Krise und Glaube“. */
 import { TAG, TAKT } from './rea-inhalte.js';
 import { ROLLEN, RUNDEN } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 import { o2Zeigen } from './rea-o2.js';
+import { ethZeigen } from './eth-quiz.js';
 
 const C = window.CONFIG;
 const T = transport();
 const PARAM = new URLSearchParams(location.search);
+if (PARAM.get('teil') === 'eth') document.title = 'Krise und Glaube – Quiz';
 const SPEICHER = 'kb3rea' + (T.test ? '-t' + T.kennung : '');
 const app = document.getElementById('app');
 const leiste = document.getElementById('leiste');
@@ -95,8 +98,8 @@ function anmeldung(fehler) {
   } });
   app.innerHTML = '';
   app.appendChild(el('section', { class: 'karte' }, [
-    el('h1', { text: PARAM.get('teil') === 'o2' ? 'Sauerstoff – Für die Schnellen' : 'Reanimation' }),
-    el('p', { text: 'KB III · Notfallsituationen' }),
+    el('h1', { text: PARAM.get('teil') === 'o2' ? 'Sauerstoff – Für die Schnellen' : PARAM.get('teil') === 'eth' ? 'Krise und Glaube – Quiz' : 'Reanimation' }),
+    el('p', { text: PARAM.get('teil') === 'eth' ? 'ETH · Quiz ohne Unterlagen' : 'KB III · Notfallsituationen' }),
     urlRaum ? null : el('label', { for: 'raum', text: 'Raumcode (steht am Beamer)' }), urlRaum ? null : raumFeld,
     el('label', { for: 'vor', text: 'Ihr Vorname' }), vor,
     el('label', { for: 'nach', text: 'Anfangsbuchstabe Ihres Nachnamens' }), nach,
@@ -140,6 +143,7 @@ function zeigen(neu) {
   const st = s.stand || {};
   let modul = st.phase || 'start';
   if (PARAM.get('teil') === 'o2') modul = 'o2';
+  if (PARAM.get('teil') === 'eth') modul = 'eth';
   if (modul === 'takt1' || modul === 'takt2') modul = 'takt' + (modul === 'takt1' ? 1 : 2);
   if (modul === 'rtergebnis') modul = 'rt';
   const wechsel = modul !== s.modul;
@@ -149,6 +153,7 @@ function zeigen(neu) {
   if (modul === 'tag') { if (wechsel || neu) tagZeigen(); return; }
   if (modul === 'takt1' || modul === 'takt2') { if (wechsel || neu) taktZeigen(modul === 'takt1' ? 1 : 2); return; }
   if (modul === 'o2') { if (wechsel || neu) o2Zeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-o2' }); return; }
+  if (modul === 'eth') { if (wechsel || neu) ethZeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-eth' }); return; }
   if (modul === 'rt') { rtZeigen(); return; }
   app.innerHTML = '';
   if (modul === 'taktergebnis') { taktErgebnisZeigen(); return; }

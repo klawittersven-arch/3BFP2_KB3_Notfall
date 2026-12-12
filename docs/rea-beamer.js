@@ -1,7 +1,12 @@
 /* KB III · Reanimation – Beamer (Laptop der Lehrkraft).
  * Reiter unten: Start · Christins Tag · Takt 1 · Takt 2 · Takt-Ergebnis · Jacke · Rea-Team · Rangliste · AB 3.
+ * Mit ?nur=eth nur das ETH-Quiz „Krise und Glaube“ (Fortschritt, Medaillen, häufige Fehler).
  * Lehrkraft-Funktionen ohne PIN (der Beamer-Link geht nicht an die SuS). */
 import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
+import { ETH_NAMEN } from './eth-quiz.js';
+
+const NUR = new URLSearchParams(location.search).get('nur') === 'eth' ? 'eth' : '';
+if (NUR) document.title = 'Krise und Glaube – Quiz (Beamer)';
 
 // Lesbare Namen für „Häufige Fehler“ bei AB 3
 const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
@@ -74,8 +79,8 @@ function start() {
   try { alt = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch (e) { /* egal */ }
   buehne.innerHTML = '';
   const box = el('div', { class: 'start' }, [
-    el('h1', { text: 'Reanimation – Beamer' }),
-    el('p', { class: 'unter', text: 'KB III · Notfallsituationen · Christins Tag, Takt-Trainer, Jacke, Rea-Team, Sauerstoff' }),
+    el('h1', { text: NUR ? 'Krise und Glaube – Quiz (Beamer)' : 'Reanimation – Beamer' }),
+    el('p', { class: 'unter', text: NUR ? 'ETH · Abschlussaufgabe: Quiz am Handy für alle · Fortschritt und Medaillen' : 'KB III · Notfallsituationen · Christins Tag, Takt-Trainer, Jacke, Rea-Team, Sauerstoff' }),
     el('button', { class: 'gross', text: 'Neuen Raum starten', onclick: neuerRaum }),
     alt && Date.now() - alt.um < 6 * 3600000 ? el('div', { class: 'woche7' }, [el('p', { text: 'Raum ' + alt.raum + ' von vorhin läuft noch.' }), el('button', { class: 'an', text: 'Weiter mit Raum ' + alt.raum, onclick: () => { b.raum = alt.raum; b.schluessel = alt.schluessel; verbinden(); } })]) : null,
     T.test ? el('p', { class: 'testhinweis', text: 'Testseite – alles läuft nur in diesem Browser.' }) : null,
@@ -96,7 +101,7 @@ function verbinden() {
   if (b.verb) b.verb.stopp();
   b.verb = T.verbinden({
     raum: b.raum, schluessel: b.schluessel,
-    onStand: (st) => { b.stand = st; zeichnen(); },
+    onStand: (st) => { b.stand = st; if (NUR && st.phase !== NUR && !b.phaseGesetzt) { b.phaseGesetzt = true; lehrer({ typ: 'phase', phase: NUR }); } zeichnen(); },
     onStatus: (v) => { b.verbunden = v; reiterZeichnen(); },
     onFehler: () => { try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } b.stand = null; start(); },
   });
@@ -107,10 +112,11 @@ const REITER = [
   ['start', '👋 Start'], ['tag', '🗓️ Christins Tag'], ['takt1', '🫀 Takt 1'], ['takt2', '🫀 Takt 2'], ['taktergebnis', '🏅 Takt-Ergebnis'],
   ['jacke', '🧥 Jacke'], ['rt', '👥 Rea-Team'], ['rtergebnis', '🏆 Rangliste'], ['o2', '🫁 AB 3'],
 ];
+const REITER_ETH = [['eth', '🕊️ ETH-Quiz „Krise und Glaube“']];
 function reiterZeichnen() {
   reiter.innerHTML = '';
   const ph = b.stand ? b.stand.phase : '';
-  for (const [k, t] of REITER) reiter.appendChild(el('button', { class: ph === k ? 'an' : '', text: t, onclick: () => phase(k) }));
+  for (const [k, t] of (NUR ? REITER_ETH : REITER)) reiter.appendChild(el('button', { class: ph === k ? 'an' : '', text: t, onclick: () => phase(k) }));
   reiter.appendChild(el('span', { class: 'raum', text: (b.verbunden ? '🟢' : '🔴') + ' Raum ' + b.raum }));
   reiter.appendChild(el('button', { text: '☰', onclick: menueZeigen }));
 }
@@ -136,7 +142,7 @@ function qr(groesse, teil) {
 function qrKlein(teil) { return el('div', { class: 'qr-klein' }, [qr(150, teil), el('div', { class: 'code', text: b.raum })]); }
 function qrGross() {
   buehne.innerHTML = '';
-  buehne.appendChild(el('div', { class: 'mitte' }, [qr(420), el('div', { class: 'code', text: 'Raumcode ' + b.raum }), el('p', { class: 'url', text: handyUrl() }), el('button', { text: 'Zurück', onclick: zeichnen })]));
+  buehne.appendChild(el('div', { class: 'mitte' }, [qr(420, NUR || undefined), el('div', { class: 'code', text: 'Raumcode ' + b.raum }), el('p', { class: 'url', text: handyUrl(NUR) }), el('button', { text: 'Zurück', onclick: zeichnen })]));
 }
 
 /* ---------- Personen: Medaillen nach Reihenfolge des Fertigwerdens ---------- */
@@ -165,7 +171,7 @@ function zeichnen() {
   const st = b.stand;
   buehne.innerHTML = '';
   ton.schlag = null;
-  const f = { start: startSeite, tag: tagSeite, takt1: () => taktSeite(1), takt2: () => taktSeite(2), taktergebnis: taktErgebnis, jacke: jackeSeite, rt: rtSeite, rtergebnis: rangSeite, o2: o2Seite }[st.phase] || startSeite;
+  const f = NUR ? ethSeite : ({ start: startSeite, tag: tagSeite, takt1: () => taktSeite(1), takt2: () => taktSeite(2), taktergebnis: taktErgebnis, jacke: jackeSeite, rt: rtSeite, rtergebnis: rangSeite, o2: o2Seite, eth: ethSeite }[st.phase] || startSeite);
   f(st);
 }
 
@@ -386,6 +392,37 @@ function o2Seite(st) {
   for (const p of st.personen) if (p.o2 && p.o2.fehler) for (const k of Object.keys(p.o2.fehler)) zaehl[k] = (zaehl[k] || 0) + p.o2.fehler[k];
   const top = Object.keys(zaehl).sort((a, c) => zaehl[c] - zaehl[a]).slice(0, 5);
   if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: O2_NAMEN[k] || k }), el('b', { text: zaehl[k] + '×' })])))));
+}
+
+/* ---------- ETH-Quiz „Krise und Glaube“ (alle, Abschlussaufgabe) ---------- */
+function ethSeite(st) {
+  const platz = platzEmojis(st.personen, 'eth');
+  const mit = st.personen.filter((x) => x.eth);
+  const fertig = mit.filter((x) => x.eth.status === 'fertig').length;
+  buehne.appendChild(el('div', { class: 'kopf' }, [
+    el('div', {}, [
+      el('h1', { text: '🕊️ Krise und Glaube – Quiz' }),
+      el('p', { class: 'unter', text: 'QR-Code auf dem Arbeitsblatt scannen, Raumcode und Vornamen eingeben. Ohne Unterlagen!' }),
+      el('h2', { style: 'margin-top:10px', text: fertig + ' von ' + st.personen.length + ' fertig' }),
+    ]),
+    el('div', { class: 'qr-klein' }, [qr(190, 'eth'), el('div', { class: 'code', text: b.raum })]),
+  ]));
+  const liste = el('div', { class: 'liste' });
+  const sortiert = st.personen.slice().sort((a, c) => {
+    const fa = a.eth && a.eth.status === 'fertig' ? a.eth.fertigUm : Infinity, fc = c.eth && c.eth.status === 'fertig' ? c.eth.fertigUm : Infinity;
+    if (fa !== fc) return fa - fc;
+    return ((c.eth && c.eth.stand) || 0) - ((a.eth && a.eth.stand) || 0);
+  });
+  for (const p of sortiert) {
+    const o = p.eth;
+    const text = !o ? 'angemeldet' : o.status === 'fertig' ? 'fertig' : o.status === 'pause' ? '⏸️ Lesepause' : o.stand + '/' + o.gesamt + ' ' + '❤️'.repeat(o.herzen);
+    liste.appendChild(el('div', { class: 'person' + (o && o.status === 'fertig' ? ' fertig' : o && o.status === 'pause' ? ' pause' : ''), onclick: () => personMenue(p) }, [el('span', { text: platz[p.id] || '' }), el('span', { class: 'n', text: p.name }), el('span', { class: 'st', text: text })]));
+  }
+  buehne.appendChild(liste);
+  const zaehl = {};
+  for (const p of st.personen) if (p.eth && p.eth.fehler) for (const k of Object.keys(p.eth.fehler)) zaehl[k] = (zaehl[k] || 0) + p.eth.fehler[k];
+  const top = Object.keys(zaehl).sort((a, c) => zaehl[c] - zaehl[a]).slice(0, 5);
+  if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: ETH_NAMEN[k] || k }), el('b', { text: zaehl[k] + '×' })])))));
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menue.hidden = true; if (e.key === 'q' || e.key === 'Q') qrGross(); });

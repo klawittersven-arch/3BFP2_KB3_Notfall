@@ -8,7 +8,7 @@
  *   GET  /api/r/zustand?raum=&geraeteId=            Handy-Stand (Reserve)
  *   POST /api/r/anmelden { raum, geraeteId, name, bestaetigt? }
  *   POST /api/r/lehrer   { raum, schluessel, typ, … }   phase, takt, jacke, einteilen, verschieben, runde, start, stopp, medaille, entfernen
- *   POST /api/r/melden   { raum, geraeteId, teil: 'tag'|'takt'|'o2', … }
+ *   POST /api/r/melden   { raum, geraeteId, teil: 'tag'|'takt'|'o2'|'eth', … }
  *   POST /api/r/spiel    { raum, geraeteId, typ: 'verstanden'|'knopf', knopf? }
  *
  * Datensparsamkeit wie in Woche 6: Zufalls-Geräte-ID, Vorname (ggf. + Anfangsbuchstabe), Stand der Übungen.

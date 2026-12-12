@@ -4,7 +4,7 @@
  * Der Cloudflare-Worker benutzt genau diese Datei (worker/src/rea.js importiert sie), die Testseite auch.
  *
  * Teile der Stunde (phase): start · tag (Christins Tag) · takt1 · takt2 · taktergebnis · jacke
- *                          · rt (Rea-Team, Runden 1–3) · rtergebnis · o2 (AB 3, „Für die Schnellen“)
+ *                          · rt (Rea-Team, Runden 1–3) · rtergebnis · o2 (AB 3, „Für die Schnellen“) · eth (ETH-Quiz „Krise und Glaube“)
  */
 
 export const VERSION = 1;
@@ -141,7 +141,7 @@ export function neuerStand() {
 function zufall(n) { return Math.floor(Math.random() * n); }
 export function mischen(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = zufall(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-export const PHASEN = ['start', 'tag', 'takt1', 'takt2', 'taktergebnis', 'jacke', 'rt', 'rtergebnis', 'o2'];
+export const PHASEN = ['start', 'tag', 'takt1', 'takt2', 'taktergebnis', 'jacke', 'rt', 'rtergebnis', 'o2', 'eth'];
 
 /* ===================== Personen ===================== */
 
@@ -211,6 +211,15 @@ export function melden(st, id, m, jetzt) {
     if (alt.status === 'fertig' && m.status !== 'fertig') return true;
     p.o2 = { stand, gesamt, herzen, status: m.status, um: jetzt, fertigUm: alt.fertigUm || (m.status === 'fertig' ? jetzt : null), fehler: alt.fehler || {} };
     if (Array.isArray(m.fehler)) for (const k of m.fehler.slice(0, 6)) { if (/^[a-z0-9_]{1,20}$/.test(String(k))) p.o2.fehler[k] = (p.o2.fehler[k] || 0) + 1; }
+    return true;
+  }
+  if (m.teil === 'eth') {   // ETH-Quiz „Krise und Glaube“ (eigener QR-Code, Beamer: rea-beamer.html?nur=eth)
+    const stand = zahl(m.stand, 0, 40), gesamt = zahl(m.gesamt, 1, 40), herzen = zahl(m.herzen, 0, 5);
+    if (stand === null || gesamt === null || herzen === null || !STATUS.includes(m.status)) return false;
+    const alt = p.eth || {};
+    if (alt.status === 'fertig' && m.status !== 'fertig') return true;
+    p.eth = { stand, gesamt, herzen, status: m.status, um: jetzt, fertigUm: alt.fertigUm || (m.status === 'fertig' ? jetzt : null), fehler: alt.fehler || {} };
+    if (Array.isArray(m.fehler)) for (const k of m.fehler.slice(0, 6)) { if (/^[a-z0-9_]{1,20}$/.test(String(k))) p.eth.fehler[k] = (p.eth.fehler[k] || 0) + 1; }
     return true;
   }
   return false;
@@ -445,7 +454,7 @@ export function handyAnsicht(st, id, jetzt) {
 export function beamerAnsicht(st, jetzt, online) {
   const personen = Object.keys(st.personen).map((id) => {
     const p = st.personen[id];
-    return { id, name: p.name, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false };
+    return { id, name: p.name, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, eth: p.eth || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false };
   });
   let rt = null;
   if (st.rt) {
