@@ -101,8 +101,8 @@ function suchbild(sb) {
   // neueste Funde oben
   const liste = el('ul', { class: 'feed', style: 'margin-top:8px' }, gefunden.slice().reverse().map((id) => sb.gefahren.find((g) => g.id === id)).filter(Boolean).map((g) => el('li', { class: 'ok', text: '✔ ' + g.name + ': ' + g.warum })));
   sek.appendChild(liste);
-  if (gefunden.length >= sb.gefahren.length) {
-    sek.appendChild(el('button', { class: 'gross', text: o.teil + 1 < O2.suchbilder.length ? 'Weiter zum nächsten Suchbild' : 'Weiter zum Flowmeter', onclick: () => { o.teil++; o.herzen = O2.herzen; sichern(); melden('arbeitet'); zeigen(); window.scrollTo(0, 0); } }));
+  if (gefunden.length >= sb.gefahren.length) {   // z. B. nach dem Neuladen: sofort weiter
+    setTimeout(weiterNachSuchbild, 0);
     return;
   }
   let gesperrt = false;
@@ -115,8 +115,11 @@ function suchbild(sb) {
     if (g && gefunden.includes(g.id)) { info.hidden = false; info.className = 'rueck gut'; info.textContent = 'Schon gefunden: ' + g.name; return; }
     if (g) {
       gefunden.push(g.id); sichern(); melden('arbeitet');
-      zeigen();
       try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* egal */ }
+      if (gefunden.length < sb.gefahren.length) { zeigen(); return; }
+      // Alle gefunden: kurz zeigen, dann automatisch weiter
+      gesperrt = true;
+      zeigenFertig(sb, g);
       return;
     }
     // Fehltipp: kurz markieren, Herz weg
@@ -128,6 +131,26 @@ function suchbild(sb) {
     info.hidden = false; info.className = 'rueck schlecht'; info.textContent = 'Hier ist keine Gefahr. −1 Herz';
     sek.querySelector('.herzen').textContent = herzenText();
   });
+}
+
+function weiterNachSuchbild() {
+  clearTimeout(timer);
+  o.teil++; o.herzen = O2.herzen; sichern(); melden('arbeitet');
+  zeigen(); window.scrollTo(0, 0);
+}
+function zeigenFertig(sb, letzte) {
+  const { app, el } = h;
+  const naechstes = o.teil + 1 < O2.suchbilder.length ? 'Gleich kommt das nächste Suchbild …' : 'Gleich kommt das Flowmeter …';
+  app.innerHTML = '';
+  app.appendChild(el('h1', { text: O2.titel, style: 'font-size:22px;margin:8px 0 0' }));
+  app.appendChild(el('section', { class: 'karte mitte' }, [
+    el('div', { class: 'gross-emoji', text: '🎉' }),
+    el('h2', { text: 'Alle ' + sb.gefahren.length + ' Gefahren gefunden!' }),
+    el('div', { class: 'rueck gut', style: 'text-align:left' }, [el('b', { text: '✔ ' + letzte.name }), document.createTextNode(letzte.warum)]),
+    el('p', { class: 'klein', text: naechstes }),
+  ]));
+  window.scrollTo(0, 0);
+  timer = setTimeout(weiterNachSuchbild, Math.max(3000, h.lesezeit(letzte.warum)));
 }
 
 /* ---------- Flowmeter ---------- */
