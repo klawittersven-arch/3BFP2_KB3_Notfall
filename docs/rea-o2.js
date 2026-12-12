@@ -184,16 +184,16 @@ function flow() {
     el('div', { style: 'text-align:center' }, [el('div', { class: 'klein', text: 'Sättigung (SpO₂)' }), spo2]),
   ]);
   sek.appendChild(anzeige);
-  const minus = el('button', { class: 'zweit', style: 'flex:1;font-size:22px', text: '− 0,5' });
-  const plus = el('button', { class: 'zweit', style: 'flex:1;font-size:22px', text: '+ 0,5' });
-  sek.appendChild(el('div', { class: 'zweiknopf' }, [minus, plus]));
+  // Drehregler wie am echten Flowmeter: gegen den Uhrzeigersinn = mehr, im Uhrzeigersinn = weniger
+  const regler = drehregler(el);
+  sek.appendChild(regler.box);
   const info = el('div', { class: 'rueck', hidden: true });
   const ok = el('button', { class: 'gross', text: '✔ So lassen – Zielbereich erreicht' });
   const arzt = el('button', { class: 'zweit', text: '📞 Ärztin informieren' });
   sek.appendChild(info); sek.appendChild(ok); sek.appendChild(arzt);
 
   function malen() {
-    kugel.style.bottom = (8 + Math.min(6, st.fluss) * 30 - 13 + 13) + 'px';
+    kugel.style.bottom = (2 + Math.min(6, st.fluss) * 30) + 'px';   // Kugelmitte auf Höhe der Skala
     flussText.textContent = String(st.fluss).replace('.', ',') + ' l/min';
     const z = st.spo2;
     spo2.className = 'freq ' + (z >= f.zielVon && z <= f.zielBis ? 'gruen' : 'orange');
@@ -202,10 +202,10 @@ function flow() {
   function aendern(d) {
     const neu = Math.round((st.fluss + d) * 2) / 2;
     if (neu < 0 || neu > 6) return;
-    st.fluss = neu; sichern(); malen();
+    st.fluss = neu; sichern(); malen(); regler.setzen(st.fluss);
   }
-  minus.addEventListener('click', () => aendern(-0.5));
-  plus.addEventListener('click', () => aendern(0.5));
+  regler.onSchritt = (d) => { const vorher = st.fluss; aendern(d); if (st.fluss !== vorher) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* egal */ } } return st.fluss; };
+  regler.setzen(st.fluss);
   // Sättigung nähert sich langsam dem neuen Wert
   timer = setInterval(() => {
     const z = ziel(f, st.fluss);
@@ -221,7 +221,7 @@ function flow() {
   function richtig(text) {
     info.hidden = false; info.className = 'rueck gut'; info.innerHTML = '';
     info.appendChild(el('b', { text: '✔ Richtig!' })); info.appendChild(document.createTextNode(text));
-    ok.disabled = true; arzt.disabled = true; minus.disabled = true; plus.disabled = true;
+    ok.disabled = true; arzt.disabled = true; regler.sperren();
     const weiter = el('button', { class: 'gross', text: o.fall + 1 < O2.flow.faelle.length ? 'Nächster Fall' : 'Fertig', onclick: () => { o.fall++; o.flowStand = null; sichern(); melden(o.fall >= O2.flow.faelle.length ? 'fertig' : 'arbeitet'); zeigen(); window.scrollTo(0, 0); } });
     sek.appendChild(weiter);
   }
@@ -240,4 +240,82 @@ function flow() {
     richtig(' Mit ' + f.max + ' l/min ist der Zielbereich nicht erreichbar. Mehr ist nicht angeordnet – also die Ärztin informieren.');
   });
   malen();
+}
+
+/* ---------- Drehregler ----------
+ * Mit dem Finger drehen: 30° = 0,5 l/min. Gegen den Uhrzeigersinn = mehr (wie ein Ventil: „auf“), im Uhrzeigersinn = weniger.
+ * Zusätzlich: Pfeiltasten (Tastatur). */
+function drehregler(el) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '-110 -110 220 220');
+  svg.setAttribute('width', '190'); svg.setAttribute('height', '190');
+  svg.style.touchAction = 'none'; svg.style.cursor = 'grab'; svg.style.userSelect = 'none';
+  svg.setAttribute('tabindex', '0'); svg.setAttribute('role', 'slider'); svg.setAttribute('aria-label', 'Drehregler Sauerstoff in Liter pro Minute');
+  const mk = (tag, attr) => { const e = document.createElementNS(NS, tag); for (const k in attr) e.setAttribute(k, attr[k]); return e; };
+  const dreh = mk('g', {});
+  // Griffrand mit Rillen (türkis)
+  const rillen = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, r1 = 100, x = Math.cos(a) * r1, y = Math.sin(a) * r1;
+    rillen.push(mk('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '9', fill: '#4FBFC9' }));
+  }
+  rillen.forEach((r) => dreh.appendChild(r));
+  dreh.appendChild(mk('circle', { cx: 0, cy: 0, r: 98, fill: '#5CCAD3', stroke: '#3AA9B3', 'stroke-width': 3 }));
+  dreh.appendChild(mk('circle', { cx: 0, cy: 0, r: 70, fill: '#FFFFFF', stroke: '#C9D3DA', 'stroke-width': 3 }));
+  // Markierung (zeigt die Stellung)
+  dreh.appendChild(mk('rect', { x: -5, y: -96, width: 10, height: 24, rx: 4, fill: '#1F4E78' }));
+  svg.appendChild(dreh);
+  // feste Beschriftung in der Mitte (dreht nicht mit, damit sie lesbar bleibt)
+  const t1 = mk('text', { x: 0, y: 12, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 800, fill: '#1F2A33' }); t1.textContent = 'O₂';
+  svg.appendChild(t1);
+  const wert = mk('text', { x: 0, y: 44, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: '#1F4E78' });
+  svg.appendChild(wert);
+  const hilfe = el('div', { style: 'display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#1F4E78;margin:0 6px' }, [
+    el('span', { text: '↺ mehr' }), el('span', { text: 'weniger ↻' }),
+  ]);
+  const box = el('div', { style: 'margin:8px auto 4px;max-width:260px;text-align:center' }, [
+    el('p', { class: 'klein', style: 'margin:0 0 4px', text: 'Drehen Sie am Regler (mit dem Finger im Kreis).' }), hilfe,
+  ]);
+  box.appendChild(svg);
+  const R = { box, onSchritt: null, gesperrt: false, winkel: 0, fluss: 0 };
+  function zeichnen() { dreh.setAttribute('transform', 'rotate(' + R.winkel.toFixed(1) + ')'); wert.textContent = String(R.fluss).replace('.', ',') + ' l/min'; }
+  R.setzen = (fl) => { R.fluss = fl; R.winkel = -fl * 60; zeichnen(); };   // 0,5 l/min = 30°
+  R.sperren = () => { R.gesperrt = true; svg.style.opacity = '.6'; svg.style.cursor = 'default'; };
+  function schritt(d) {
+    if (R.gesperrt || !R.onSchritt) return;
+    const neu = R.onSchritt(d);
+    R.fluss = neu; zeichnen();
+  }
+  let letzter = null, rest = 0;
+  function winkelVon(ev) {
+    const b = svg.getBoundingClientRect();
+    return Math.atan2(ev.clientY - (b.top + b.height / 2), ev.clientX - (b.left + b.width / 2)) * 180 / Math.PI;
+  }
+  svg.addEventListener('pointerdown', (ev) => {
+    if (R.gesperrt) return;
+    ev.preventDefault(); svg.setPointerCapture(ev.pointerId);
+    letzter = winkelVon(ev); rest = 0; svg.style.cursor = 'grabbing';
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (letzter === null || R.gesperrt) return;
+    const w = winkelVon(ev);
+    let d = w - letzter; if (d > 180) d -= 360; if (d < -180) d += 360;
+    letzter = w;
+    // sichtbar mitdrehen, aber nur in ganzen Schritten zählen
+    rest += d;
+    R.winkel = -R.fluss * 60 + rest; dreh.setAttribute('transform', 'rotate(' + R.winkel.toFixed(1) + ')');
+    while (rest <= -30) { rest += 30; schritt(0.5); }    // gegen den Uhrzeigersinn → mehr
+    while (rest >= 30) { rest -= 30; schritt(-0.5); }    // im Uhrzeigersinn → weniger
+    // am Anschlag (0 bzw. 6 l/min) nicht weiterdrehen
+    if ((R.fluss >= 6 && rest < 0) || (R.fluss <= 0 && rest > 0)) rest = 0;
+    R.winkel = -R.fluss * 60 + rest; dreh.setAttribute('transform', 'rotate(' + R.winkel.toFixed(1) + ')');
+  });
+  const ende = () => { if (letzter === null) return; letzter = null; rest = 0; svg.style.cursor = R.gesperrt ? 'default' : 'grab'; zeichnen(); };
+  svg.addEventListener('pointerup', ende); svg.addEventListener('pointercancel', ende);
+  svg.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') { ev.preventDefault(); schritt(0.5); }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') { ev.preventDefault(); schritt(-0.5); }
+  });
+  return R;
 }
