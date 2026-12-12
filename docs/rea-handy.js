@@ -175,7 +175,7 @@ function leisteZeigen() {
   leiste.appendChild(el('span', { class: 'wer', text: s.name + (klasseName(s.raum) ? ' · ' + klasseName(s.raum) : '') }));
   if (!T.test) leiste.appendChild(el('button', { class: 'nichtich', text: 'Nicht Sie?', onclick: () => { anmeldung('Bitte Klasse und Vornamen eingeben.'); } }));
   const rt = s.stand && s.stand.rt;
-  if (rt && rt.gruppe) leiste.appendChild(el('span', { class: 'chip', style: 'background:' + rt.gruppe.farbe, text: 'Gruppe ' + rt.gruppe.id }));
+  if (rt && rt.gruppe) leiste.appendChild(el('span', { class: 'chip', style: 'background:' + rt.gruppe.farbe, text: (rt.gruppe.emoji || '') + ' ' + (rt.gruppe.name || 'Gruppe ' + rt.gruppe.id) }));
   leiste.appendChild(el('span', { class: 'punkt ' + (s.verbunden ? 'an' : 'aus'), title: s.verbunden ? 'verbunden' : 'Verbindung unterbrochen' }));
 }
 
@@ -473,12 +473,12 @@ function rtZeigen() {
   const rt = s.stand && s.stand.rt;
   app.innerHTML = '';
   if (!rt || !rt.gruppe) {
-    app.appendChild(el('section', { class: 'karte mitte' }, [el('div', { class: 'gross-emoji', text: '🎲' }), el('h2', { text: 'Rea-Team' }), el('p', { text: 'Gleich werden die Gruppen ausgelost. Schauen Sie zum Beamer.' })]));
+    app.appendChild(el('section', { class: 'karte mitte' }, [el('div', { class: 'gross-emoji', text: '🎲' }), el('h2', { text: 'Rea-Team' }), el('p', { text: 'Gleich werden die Teams ausgelost. Schauen Sie zum Beamer.' })]));
     return;
   }
   const g = rt.gruppe;
   const kopf = el('section', { class: 'karte' }, [
-    el('span', { class: 'gruppenchip', style: 'background:' + g.farbe, text: 'Gruppe ' + g.id }),
+    el('span', { class: 'gruppenchip', style: 'background:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) }),
     el('p', { class: 'klein', style: 'margin:8px 0 0', text: 'Ihr Team: ' + g.mitglieder.map((m) => m.name).join(', ') }),
   ]);
   const r = rt.r;

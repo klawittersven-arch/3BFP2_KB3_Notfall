@@ -227,6 +227,21 @@ export function melden(st, id, m, jetzt) {
 /* ===================== Rea-Team ===================== */
 
 const BUCHSTABEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+/* Teamnamen: Jede Gruppe bekommt beim Auslosen zufällig ein Tier („Team Frosch 🐸“) mit eigener Farbe. */
+export const TIERE = [
+  { name: 'Frosch', emoji: '🐸', farbe: '#2E8B57' }, { name: 'Fuchs', emoji: '🦊', farbe: '#D35400' },
+  { name: 'Panda', emoji: '🐼', farbe: '#34495E' }, { name: 'Löwe', emoji: '🦁', farbe: '#9A7D0A' },
+  { name: 'Pinguin', emoji: '🐧', farbe: '#1F618D' }, { name: 'Eule', emoji: '🦉', farbe: '#7F6000' },
+  { name: 'Krake', emoji: '🐙', farbe: '#8E44AD' }, { name: 'Delfin', emoji: '🐬', farbe: '#2E75B6' },
+  { name: 'Papagei', emoji: '🦜', farbe: '#C0392B' }, { name: 'Igel', emoji: '🦔', farbe: '#6E2C00' },
+  { name: 'Biene', emoji: '🐝', farbe: '#B9770E' }, { name: 'Elefant', emoji: '🐘', farbe: '#5D6D7E' },
+  { name: 'Giraffe', emoji: '🦒', farbe: '#A04000' }, { name: 'Koala', emoji: '🐨', farbe: '#566573' },
+  { name: 'Schildkröte', emoji: '🐢', farbe: '#196F3D' },
+];
+export function team(g, i) {
+  const t = TIERE[Number.isInteger(g.tier) ? g.tier : i % TIERE.length];
+  return { name: 'Team ' + t.name, emoji: t.emoji, farbe: t.farbe };
+}
 export const GRUPPEN_FARBEN = ['#C0392B', '#2E75B6', '#2E8B57', '#8E44AD', '#D35400', '#16A085', '#7F6000', '#B03A75', '#34495E', '#5D6D7E', '#A04000', '#1F618D', '#196F3D', '#6C3483', '#873600'];
 
 export function gruppenGroessen(n) {
@@ -243,7 +258,8 @@ export function einteilen(st, ids) {
   const groessen = gruppenGroessen(reihe.length);
   const gruppen = [];
   let pos = 0;
-  groessen.forEach((gr, i) => { gruppen.push({ id: BUCHSTABEN[i], mitglieder: reihe.slice(pos, pos + gr), leitungen: [], ergebnisse: {}, r: null }); pos += gr; });
+  const tiere = mischen(TIERE.map((t, i) => i));
+  groessen.forEach((gr, i) => { gruppen.push({ id: BUCHSTABEN[i], tier: tiere[i], mitglieder: reihe.slice(pos, pos + gr), leitungen: [], ergebnisse: {}, r: null }); pos += gr; });
   st.rt = { gruppen, runde: 0, laeuft: false, startUm: null, vorbereitet: false };
   return st.rt;
 }
@@ -254,7 +270,10 @@ function nachzuegler(st, id) {
   let ziel = gs[0];
   for (const g of gs) if (g.mitglieder.length < ziel.mitglieder.length) ziel = g;
   if (ziel.mitglieder.length >= 5) { // neue Gruppe nur, wenn alle voll sind
-    if (gs.length < BUCHSTABEN.length) { ziel = { id: BUCHSTABEN[gs.length], mitglieder: [], leitungen: [], ergebnisse: {}, r: null }; gs.push(ziel); }
+    if (gs.length < BUCHSTABEN.length) {
+      const frei = TIERE.map((t, i) => i).filter((i) => !gs.some((x) => x.tier === i));
+      ziel = { id: BUCHSTABEN[gs.length], tier: frei.length ? frei[0] : gs.length % TIERE.length, mitglieder: [], leitungen: [], ergebnisse: {}, r: null }; gs.push(ziel);
+    }
   }
   ziel.mitglieder.push(id);
 }
@@ -415,7 +434,7 @@ function rtFuerHandy(st, id, jetzt) {
   const g = st.rt.gruppen[gi];
   const aus = {
     runde: st.rt.runde, laeuft: st.rt.laeuft, vorbereitet: st.rt.vorbereitet,
-    gruppe: { id: g.id, farbe: GRUPPEN_FARBEN[gi % GRUPPEN_FARBEN.length], mitglieder: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?' })) },
+    gruppe: { id: g.id, ...team(g, gi), mitglieder: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?' })) },
     ergebnisse: g.ergebnisse,
   };
   const r = g.r;
@@ -463,7 +482,7 @@ export function beamerAnsicht(st, jetzt, online) {
         const r = g.r && g.r.nr === st.rt.runde ? g.r : null;
         const gesamt = r ? schritteFuer(r.nr, g).length : 0;
         return {
-          id: g.id, farbe: GRUPPEN_FARBEN[i % GRUPPEN_FARBEN.length], mitglieder: g.mitglieder, ergebnisse: g.ergebnisse,
+          id: g.id, ...team(g, i), mitglieder: g.mitglieder, ergebnisse: g.ergebnisse,
           r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
         };
       }),

@@ -28,7 +28,7 @@
 <body>
 <header>
   <h1>🧪 Rea-Team allein testen</h1>
-  <button id="b-gruppen">🎲 Gruppe bilden</button>
+  <button id="b-gruppen">🎲 Team neu auslosen</button>
   <button id="b-runde" class="haupt">▶ Runde 1 starten</button>
   <button id="b-stopp">⏹ Runde beenden</button>
   <button id="b-neu">↺ Von vorn</button>
@@ -152,7 +152,7 @@ function kopfZeigen() {
   bGruppen.disabled = !!(rt && rt.laeuft) || n < 3;
   bStopp.disabled = !(rt && rt.laeuft);
   if (n < 4) { status.textContent = n + ' von 4 Handys angemeldet …'; bRunde.disabled = true; return; }
-  if (!rt || !rt.gruppen.length) { status.textContent = 'Alle angemeldet. Bilden Sie eine Gruppe.'; bRunde.disabled = true; return; }
+  if (!rt || !rt.gruppen.length) { status.textContent = 'Alle angemeldet. Losen Sie ein Team aus.'; bRunde.disabled = true; return; }
   if (rt.laeuft) {
     const fertig = r && r.ende;
     status.textContent = fertig ? 'Runde ' + rt.runde + ' geschafft! Beenden Sie die Runde.' : 'Runde ' + rt.runde + ' läuft: Die Teamleitung (gelb) gibt Anweisungen, die anderen tippen „Verstanden“ und den richtigen Knopf.';

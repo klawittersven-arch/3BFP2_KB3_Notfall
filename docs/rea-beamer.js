@@ -311,12 +311,12 @@ function rtSeite(st) {
   const n = namen(st);
   if (!rt || !rt.gruppen.length) {
     buehne.appendChild(el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: '👥 Rea-Team' }), el('p', { class: 'unter', text: st.personen.length + ' angemeldet. Die App lost Gruppen zu viert aus (bei Bedarf 3 oder 5).' })]), qrKlein()]));
-    buehne.appendChild(el('button', { class: 'gross', text: '🎲 Gruppen auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
+    buehne.appendChild(el('button', { class: 'gross', text: '🎲 Teams auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
     return;
   }
   const nr = rt.runde;
   const R = nr ? RUNDEN[nr - 1] : null;
-  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: nr ? '👥 Rea-Team – Runde ' + nr + ': ' + R.ort : '👥 Rea-Team – Gruppen' })]), qrKlein()]);
+  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: nr ? '👥 Rea-Team – Runde ' + nr + ': ' + R.ort : '👥 Rea-Team – Teams' })]), qrKlein()]);
   buehne.appendChild(kopf);
   const knoepfe = el('div', { class: 'reihe' });
   if (!rt.laeuft) {
@@ -335,7 +335,7 @@ function rtSeite(st) {
   const raster = el('div', { class: 'gruppen' });
   for (const g of rt.gruppen) {
     const r = g.r;
-    const kasten = el('div', { class: 'gruppe', style: 'border-top-color:' + g.farbe }, [el('h3', { style: 'color:' + g.farbe, text: 'Gruppe ' + g.id })]);
+    const kasten = el('div', { class: 'gruppe', style: 'border-top-color:' + g.farbe }, [el('h3', { style: 'color:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) })]);
     for (const id of g.mitglieder) {
       const rolle = r && r.rollen ? r.rollen[id] : null;
       kasten.appendChild(el('div', { class: 'm' + (rolle === 'L' ? ' leitung' : ''), title: rt.laeuft ? '' : 'Klick: in die nächste Gruppe', onclick: () => { if (!rt.laeuft) lehrer({ typ: 'verschieben', id }); } }, [(rolle ? (ROLLEN[rolle] || {}).emoji + ' ' : '') + (n[id] || '?') + (rolle === 'L' ? ' (Teamleitung)' : '')]));
@@ -378,7 +378,7 @@ function rangSeite(st) {
     const zelle = (nr) => { const e = z.je[nr]; return e ? (e.fertig ? mmss(e.zeit + e.straf * 1000) : '—') + (e.straf ? ' (+' + e.straf + ' s)' : '') : '–'; };
     tab.appendChild(el('tr', {}, [
       el('td', { text: PLATZ[i] || '' }),
-      el('td', {}, [el('b', { style: 'color:' + g.farbe, text: 'Gruppe ' + g.id + ' ' }), el('span', { class: 'klein', text: g.mitglieder.map((m) => n[m] || '?').join(', ') })]),
+      el('td', {}, [el('b', { style: 'color:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) + ' ' }), el('span', { class: 'klein', text: g.mitglieder.map((m) => n[m] || '?').join(', ') })]),
       el('td', { text: zelle(1) }), el('td', { text: zelle(2) }), el('td', { text: zelle(3) }),
       el('td', { text: z.runden ? mmss(z.summe) + ' (' + z.runden + (z.runden === 1 ? ' Runde)' : ' Runden)') : '–' }),
     ]));
