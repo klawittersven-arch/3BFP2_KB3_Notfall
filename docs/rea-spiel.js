@@ -168,11 +168,26 @@ export function anmelden(st, id, name, bestaetigt, jetzt) {
   return { ok: true, geraeteId: ziel };
 }
 
-export function entfernen(st, id) {
+export function entfernen(st, id, jetzt = Date.now()) {
   if (!st.personen[id]) return false;
   delete st.personen[id];
   st.entfernt[id] = true;
-  if (st.rt) for (const g of st.rt.gruppen) g.mitglieder = g.mitglieder.filter((m) => m !== id);
+  if (st.rt) for (const g of st.rt.gruppen) { g.mitglieder = g.mitglieder.filter((m) => m !== id); antreten(g, jetzt); }
+  return true;
+}
+
+// Wer im Team noch „Verstanden!“ sagen muss (nur Personen, die noch im Team sind)
+function nochOffen(g) {
+  const r = g.r;
+  return Object.keys(r.rollen).filter((m) => r.rollen[m] !== 'L' && g.mitglieder.includes(m) && !(r.bestaetigt && r.bestaetigt[m]));
+}
+// Startet die Runde, sobald die Teamleitung „Ich leite!“ gesagt hat und alle anderen bestätigt haben
+function antreten(g, jetzt) {
+  const r = g.r;
+  if (!r || r.angetreten !== false || !r.ichLeite || r.start == null || r.ende) return false;
+  if (nochOffen(g).length) return false;
+  r.angetreten = true; r.seit = jetzt;
+  r.meldungen.push({ text: 'Alle sind bereit. Los geht’s!', art: 'wendung' });
   return true;
 }
 
@@ -391,11 +406,7 @@ export function spielen(st, id, a, jetzt) {
     } else {
       return { ok: true, ergebnis: 'nochnicht' };
     }
-    const andere = Object.keys(r.rollen).filter((m) => r.rollen[m] !== 'L');
-    if (r.ichLeite && andere.every((m) => r.bestaetigt[m])) {
-      r.angetreten = true; r.seit = jetzt;
-      r.meldungen.push({ text: 'Alle sind bereit. Los geht’s!', art: 'wendung' });
-    }
+    antreten(g, jetzt);
     return { ok: true, ergebnis: 'start' };
   }
   if (a.typ === 'ichleite') return { ok: true };
@@ -468,7 +479,7 @@ function rtFuerHandy(st, id, jetzt) {
       frei: r.frei[id] || 0, start: r.start, ende: r.ende, straf: r.straf, schritt: r.schritt, gesamt: schritte.length,
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
-      offen: r.angetreten === false ? Object.keys(r.rollen).filter((m) => r.rollen[m] !== 'L' && !(r.bestaetigt && r.bestaetigt[m])).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
+      offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
     };
     // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist
     if (rolle === 'L' && sch && r.start != null && !r.ende && r.angetreten !== false) {
@@ -504,7 +515,7 @@ export function beamerAnsicht(st, jetzt, online) {
         const gesamt = r ? schritteFuer(r.nr, g).length : 0;
         return {
           id: g.id, ...team(g, i), mitglieder: g.mitglieder, ergebnisse: g.ergebnisse,
-          r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
+          r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [], ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
         };
       }),
       rangliste: rangliste(st),
@@ -532,7 +543,7 @@ export function lehrer(st, m, jetzt) {
     case 'start': return rundeStarten(st, jetzt);
     case 'stopp': return rundeBeenden(st, jetzt);
     case 'medaille': { const p = st.personen[String(m.id || '')]; if (!p) return false; p.keineMedaille = !!m.keine; return true; }
-    case 'entfernen': return entfernen(st, String(m.id || ''));
+    case 'entfernen': return entfernen(st, String(m.id || ''), jetzt);
     case 'abfrage': return true;
     default: return false;
   }

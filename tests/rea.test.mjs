@@ -112,6 +112,24 @@ spieleDurch(7, true);
   pruefe(tipp && tipp.selbst && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort: selbst ansprechen');
 }
 
+/* ---------- Start: entfernte Person blockiert das Team nicht ---------- */
+{
+  const st = R.neuerStand();
+  for (let i = 0; i < 4; i++) R.anmelden(st, 'ent' + String(i).padStart(6, '0'), 'E' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0);
+  R.lehrer(st, { typ: 'einteilen' }, 0);
+  R.lehrer(st, { typ: 'runde', nr: 1 }, 0); R.lehrer(st, { typ: 'start' }, 0);
+  const g = st.rt.gruppen[0];
+  const l = g.r.leitung;
+  const andere = Object.keys(g.r.rollen).filter((m) => m !== l);
+  R.spielen(st, l, { typ: 'ichleite' }, 10);
+  for (const m of andere.slice(1)) R.spielen(st, m, { typ: 'verstanden' }, 20);
+  pruefe(g.r.angetreten === false, 'eine Person fehlt noch → kein Start');
+  pruefe(R.beamerAnsicht(st, 25, new Set()).rt.gruppen[0].r.offen.length === 1, 'Beamer zeigt, wer noch bestätigen muss');
+  R.lehrer(st, { typ: 'entfernen', id: andere[0] }, 30);
+  pruefe(g.r.angetreten === true && g.r.seit === 30, 'nach Entfernen startet die Runde');
+}
+
 /* ---------- Name doppelt ---------- */
 {
   const st = R.neuerStand();
