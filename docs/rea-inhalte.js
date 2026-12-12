@@ -15,9 +15,9 @@ export const TAG = {
       text: 'Beim Anziehen sieht Christin: Die rechte Wade von Frau Maler ist dick und rot. Frau Maler hat Schmerzen. Christin sagt es niemandem.',
       loesung: 'F',
       gruende: [
-        'Eine dicke, schmerzende Wade kann eine Thrombose sein. Das Blutgerinnsel kann in die Lunge wandern (Lungenembolie).',
-        'Eine dicke Wade ist nach einer Hüft-OP normal. Man muss nichts tun.',
-        'Christin hätte die Wade kräftig massieren sollen.',
+        'Das kann eine Thrombose sein. Das Gerinnsel kann sich lösen und in die Lunge wandern.',
+        'Das kann eine Thrombose sein. Christin hätte die Wade sofort kräftig massieren sollen.',
+        'Das ist nach einer Hüft-OP normal. Christin hätte es nur am Abend kurz notieren sollen.',
       ],
     },
     {
@@ -25,9 +25,9 @@ export const TAG = {
       text: 'Frau Maler verschluckt sich beim Frühstück und hustet kräftig. Christin bleibt bei ihr und sagt: „Husten Sie weiter!“',
       loesung: 'R',
       gruende: [
-        'Kräftiges Husten ist die beste Hilfe. So kann Frau Maler das Essen selbst loswerden.',
-        'Schläge auf den Rücken sind bei alten Menschen verboten.',
-        'Beim Verschlucken ruft man immer erst nach 10 Minuten Hilfe.',
+        'Wer kräftig hustet, wird den Bissen meist selbst los. Christin bleibt dabei und beobachtet.',
+        'Wer hustet, braucht sofort den Heimlich-Griff. Christin steht schon bereit und kann gleich helfen.',
+        'Husten beim Essen ist harmlos. Frau Maler kann gleich weiteressen, Christin muss nichts beobachten.',
       ],
     },
     {
@@ -36,8 +36,8 @@ export const TAG = {
       loesung: 'R',
       gruende: [
         'Frau Maler ist neu und frisch operiert. Wer oft nachsieht, bemerkt Veränderungen früh.',
-        'Jede Bewohnerin muss genau alle 10 Minuten besucht werden.',
-        'Dann muss Frau Maler nie mehr selbst klingeln.',
+        'Das ist Pflicht: Jede Bewohnerin muss im Heim genau alle 10 Minuten besucht werden.',
+        'So muss Frau Maler nicht mehr klingeln. Die Klingel braucht sie dann gar nicht mehr.',
       ],
     },
     {
@@ -45,9 +45,9 @@ export const TAG = {
       text: 'Frau Maler hat Atemnot. Sie ist blass und hat kalten Schweiß. Puls 118, Blutdruck 105/70. Christin denkt: „Sie ist nur aufgeregt.“ Sie meldet es nicht.',
       loesung: 'F',
       gruende: [
-        'Das sind Warnzeichen für einen Notfall, z. B. eine Lungenembolie oder einen Schock. Christin muss sofort die Pflegefachkraft holen.',
-        'Ein Puls von 118 ist bei alten Menschen normal.',
-        'Christin hätte nur die Beine hochlegen müssen. Mehr ist nicht nötig.',
+        'Das sind Warnzeichen für einen Notfall, z. B. eine Lungenembolie. Sie muss sofort Hilfe holen.',
+        'Ein Puls von 118 ist bei alten Menschen normal. Sie hätte nur ein Glas Wasser anbieten sollen.',
+        'Das ist nur Aufregung. Sie hätte aber in einer Stunde noch einmal Puls und Blutdruck messen sollen.',
       ],
     },
     {
@@ -55,9 +55,9 @@ export const TAG = {
       text: 'Frau Maler reagiert nicht. Christin bleibt bei ihr und schickt ihre Mitschülerin los, um Hilfe zu holen.',
       loesung: 'R',
       gruende: [
-        'Bei der Bewohnerin bleiben und sofort Hilfe holen lassen ist richtig. So geht keine Zeit verloren.',
-        'Eine Auszubildende darf allein gar nichts tun.',
-        'Die Mitschülerin kann schneller laufen als Christin.',
+        'Sie bleibt bei Frau Maler und lässt sofort Hilfe holen. So geht keine Zeit verloren.',
+        'Sie bleibt bei Frau Maler, weil Auszubildende im Notfall nicht selbst telefonieren dürfen.',
+        'Sie bleibt bei Frau Maler. Hilfe braucht man erst, wenn Frau Maler auch nicht mehr atmet.',
       ],
     },
     {
@@ -65,9 +65,9 @@ export const TAG = {
       text: 'Christin ruft der Mitschülerin nur zu: „Hol eine Examinierte!“',
       loesung: 'F',
       gruende: [
-        'Der Auftrag ist zu ungenau. Es fehlt: „Ruf 112 an und bring den AED und den Notfallkoffer!“ So geht Zeit verloren.',
-        'Eine Auszubildende darf keine Pflegefachkraft holen.',
-        'Christin hätte selbst losrennen und Frau Maler allein lassen sollen.',
+        'Der Auftrag ist zu ungenau. Es fehlt: „Ruf 112 an und bring den AED und den Notfallkoffer!“',
+        'Der Auftrag ist zu lang. Im Notfall soll man nur ein einziges Wort rufen, zum Beispiel „Hilfe!“',
+        'Eine Auszubildende darf keine Fachkraft holen. Sie hätte zuerst die Heimleitung anrufen müssen.',
       ],
     },
     {
@@ -75,9 +75,9 @@ export const TAG = {
       text: 'Christin spricht Frau Maler laut an und fasst sie an den Schultern.',
       loesung: 'R',
       gruende: [
-        'So prüft sie das Bewusstsein. Das ist der erste Schritt: Prüfen.',
-        'Eine laute Stimme bringt das Herz wieder in Gang.',
-        'So prüft sie die Atmung.',
+        'So prüft sie, ob Frau Maler bei Bewusstsein ist. Das ist der erste Schritt: Prüfen.',
+        'So prüft sie, ob Frau Maler normal atmet. Das ist der erste Schritt: Prüfen.',
+        'Laute Stimme und Rütteln bringen das Herz wieder in Gang. So beginnt die Wiederbelebung.',
       ],
     },
     {
@@ -85,9 +85,9 @@ export const TAG = {
       text: 'Christin fühlt den Puls am Hals von Frau Maler.',
       loesung: 'F',
       gruende: [
-        'Sie muss die Atmung prüfen: Kopf überstrecken, sehen – hören – fühlen, höchstens 10 Sekunden. Den Puls zu fühlen ist unsicher und kostet Zeit.',
-        'Den Puls darf nur eine Ärztin oder ein Arzt fühlen.',
-        'Sie hätte den Puls am Handgelenk fühlen müssen.',
+        'Sie muss die Atmung prüfen: sehen, hören, fühlen, höchstens 10 Sekunden. Puls fühlen ist unsicher.',
+        'Sie hätte den Puls am Handgelenk fühlen müssen. Am Hals kann man den Puls nicht sicher fühlen.',
+        'Sie hätte den Puls eine volle Minute lang zählen müssen. 10 Sekunden sind dafür viel zu kurz.',
       ],
     },
     {
@@ -95,19 +95,20 @@ export const TAG = {
       text: 'Christin wartet, bis die Pflegekräfte kommen. Sie beginnt nicht mit der Herzdruckmassage.',
       loesung: 'F',
       gruende: [
-        'Ohne Herzdruckmassage bekommt das Gehirn keinen Sauerstoff. Schon nach wenigen Minuten wird es geschädigt. Jede Minute zählt.',
-        'Auszubildende dürfen keine Herzdruckmassage machen.',
-        'Man soll erst 5 Minuten warten, ob die Atmung von allein wiederkommt.',
+        'Ohne Herzdruckmassage bekommt das Gehirn keinen Sauerstoff. Nach wenigen Minuten wird es geschädigt.',
+        'Sie hätte zuerst den Blutdruck messen müssen. Ohne Messwert darf man nicht mit dem Drücken beginnen.',
+        'Sie hätte Frau Maler zuerst im Bett aufsetzen müssen. Im Sitzen fließt das Blut besser zum Herzen.',
       ],
     },
     {
       id: 'k10', zeit: '12 Uhr', bild: 'bilder/rea/k10_chaos.jpg',
       text: 'Eine Pflegefachkraft ruft laut in den Raum: „Holt mal jemand den Koffer! Ruft doch einer an!“ Sie sagt keinen Namen.',
+      frage: 'Hat die Pflegefachkraft richtig gehandelt?',
       loesung: 'F',
       gruende: [
         'Ohne Namen fühlt sich niemand angesprochen. Vielleicht macht es keiner – oder zwei machen dasselbe.',
-        'Im Notfall darf man keine Aufgaben verteilen.',
-        'Sie hätte leiser sprechen sollen, damit niemand Angst bekommt.',
+        'Sie hätte leiser sprechen sollen. Laute Anweisungen machen im Notfall allen nur Angst und Stress.',
+        'Im Notfall soll jede Person selbst entscheiden, was sie tut. Aufgaben verteilen kostet zu viel Zeit.',
       ],
     },
   ],

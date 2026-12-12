@@ -255,9 +255,9 @@ function tagZeigen() {
   }
 
   if (t.stufe === 'rf') {
-    box.appendChild(el('h2', { class: 'frage', style: 'margin-top:12px', text: TAG.frageRichtigFalsch }));
+    box.appendChild(el('h2', { class: 'frage', style: 'margin-top:12px', text: karte.frage || TAG.frageRichtigFalsch }));
     const wahl = (w) => {
-      if (zuSchnell(karte.text + ' ' + TAG.frageRichtigFalsch)) return;
+      if (zuSchnell(karte.text + ' ' + (karte.frage || TAG.frageRichtigFalsch))) return;
       t.wahlRF = w;
       if (w !== karte.loesung) { t.fehlerNeu.push(karte.id + 'a'); if (herzWeg()) { tagZeigen(); return; } }
       t.stufe = 'grund'; speichern(); tagMelden('arbeitet'); tagZeigen();
