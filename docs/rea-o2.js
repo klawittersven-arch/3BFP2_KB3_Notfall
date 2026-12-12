@@ -98,7 +98,8 @@ function suchbild(sb) {
   sek.appendChild(rahmen);
   const info = el('div', { class: 'rueck', hidden: true });
   sek.appendChild(info);
-  const liste = el('ul', { class: 'feed', style: 'margin-top:8px' }, sb.gefahren.filter((g) => gefunden.includes(g.id)).map((g) => el('li', { class: 'ok', text: '✔ ' + g.name + ': ' + g.warum })));
+  // neueste Funde oben
+  const liste = el('ul', { class: 'feed', style: 'margin-top:8px' }, gefunden.slice().reverse().map((id) => sb.gefahren.find((g) => g.id === id)).filter(Boolean).map((g) => el('li', { class: 'ok', text: '✔ ' + g.name + ': ' + g.warum })));
   sek.appendChild(liste);
   if (gefunden.length >= sb.gefahren.length) {
     sek.appendChild(el('button', { class: 'gross', text: o.teil + 1 < O2.suchbilder.length ? 'Weiter zum nächsten Suchbild' : 'Weiter zum Flowmeter', onclick: () => { o.teil++; o.herzen = O2.herzen; sichern(); melden('arbeitet'); zeigen(); window.scrollTo(0, 0); } }));
@@ -115,8 +116,7 @@ function suchbild(sb) {
     if (g) {
       gefunden.push(g.id); sichern(); melden('arbeitet');
       zeigen();
-      const neuInfo = app.querySelector('.rueck');
-      if (neuInfo) { neuInfo.hidden = false; neuInfo.className = 'rueck gut'; neuInfo.innerHTML = ''; neuInfo.appendChild(h.el('b', { text: '✔ ' + g.name })); neuInfo.appendChild(document.createTextNode(g.warum)); }
+      try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* egal */ }
       return;
     }
     // Fehltipp: kurz markieren, Herz weg
