@@ -1,6 +1,7 @@
 /* KB III · Reanimation – Handy der Schülerinnen und Schüler.
  * Ohne Raumcode: Die SuS wählen einmal ihre Klasse und geben den Vornamen ein (das Handy merkt es sich).
- * QR-Codes auf den AB: ?teil=tag (AB 1, Christins Tag), ?teil=rt (AB 2, Rea-Team), ?teil=o2 (AB 3, Sauerstoff).
+ * QR-Codes auf den AB: ?teil=tag (AB 1, Christins Tag), ?teil=takt (AB 1, Takt-Trainer: wartet auf den gemeinsamen
+ * Start am Beamer), ?teil=rt (AB 2, Rea-Team), ?teil=o2 (AB 3, Sauerstoff).
  * Solange die Beamer-Seite auf „Start“ steht, gilt der Teil aus dem QR-Code; schaltet die Lehrkraft am Beamer
  * weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3 (?teil=o2) bleibt immer bei Sauerstoff. */
 import { TAG, TAKT } from './rea-inhalte.js';
@@ -15,7 +16,7 @@ const SPEICHER = 'kb3rea' + (T.test ? '-t' + T.kennung : '');
 const app = document.getElementById('app');
 const leiste = document.getElementById('leiste');
 const PERSON = SPEICHER + '-person';
-const TEIL = ['tag', 'rt', 'o2'].includes(PARAM.get('teil')) ? PARAM.get('teil') : '';
+const TEIL = ['tag', 'takt', 'rt', 'o2'].includes(PARAM.get('teil')) ? PARAM.get('teil') : '';
 const s = { raum: '', geraeteId: '', name: '', anmeldend: false, stand: null, verb: null, verbunden: true, modul: null, tag: null, takt: {}, letzterStand: '' };
 let uhrTimer = null;
 
@@ -113,7 +114,7 @@ function anmeldung(fehler) {
   } });
   app.innerHTML = '';
   app.appendChild(el('section', { class: 'karte' }, [
-    el('h1', { text: TEIL === 'o2' ? 'Sauerstoff – Für die Schnellen' : TEIL === 'tag' ? 'Christins Tag' : TEIL === 'rt' ? 'Rea-Team' : 'Reanimation' }),
+    el('h1', { text: { o2: 'Sauerstoff – Für die Schnellen', tag: 'Christins Tag', takt: 'Takt-Trainer', rt: 'Rea-Team' }[TEIL] || 'Reanimation' }),
     el('p', { text: 'KB III · Notfallsituationen' }),
     T.test ? null : el('p', { class: 'label', style: 'font-weight:700;margin:14px 0 6px', text: 'Ihre Klasse' }),
     T.test ? null : el('div', { class: 'zweiknopf' }, kn),
@@ -183,7 +184,8 @@ function zeigen(neu) {
   leisteZeigen();
   const st = s.stand || {};
   let modul = st.phase || 'start';
-  if (modul === 'start' && TEIL) modul = TEIL;   // QR-Code vom AB: Übung startet sofort
+  if (TEIL === 'takt' && (modul === 'start' || modul === 'tag')) modul = 'taktwarten';   // alle starten gemeinsam
+  else if (modul === 'start' && TEIL) modul = TEIL;   // QR-Code vom AB: Übung startet sofort
   if (TEIL === 'o2') modul = 'o2';
   if (modul === 'takt1' || modul === 'takt2') modul = 'takt' + (modul === 'takt1' ? 1 : 2);
   if (modul === 'rtergebnis') modul = 'rt';
@@ -197,6 +199,14 @@ function zeigen(neu) {
   if (modul === 'rt') { rtZeigen(); return; }
   app.innerHTML = '';
   if (modul === 'taktergebnis') { taktErgebnisZeigen(); return; }
+  if (modul === 'taktwarten') {
+    app.appendChild(el('section', { class: 'karte mitte' }, [
+      el('div', { class: 'gross-emoji', text: '🫀' }), el('h2', { text: 'Takt-Trainer' }),
+      el('p', { text: 'Sie sind angemeldet. Bitte warten Sie: Die Lehrkraft startet den Takt-Trainer am Beamer. Alle beginnen gemeinsam, weil der Takt vom Beamer kommt.' }),
+      el('p', { class: 'klein', text: 'Die Übung erscheint dann von selbst.' }),
+    ]));
+    return;
+  }
   if (modul === 'jacke') {
     app.appendChild(el('section', { class: 'karte mitte' }, [el('div', { class: 'gross-emoji', text: '🧥' }), el('h2', { text: 'Übung mit der Jacke' }), el('p', { text: 'Legen Sie das Handy weg und schauen Sie zum Beamer. Stellen Sie sich an den Tisch und legen Sie Ihre zusammengerollte Jacke vor sich.' })]));
     return;

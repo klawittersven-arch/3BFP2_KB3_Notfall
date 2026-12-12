@@ -101,6 +101,7 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 | https://kb3-notfall.klawittersven.workers.dev/rea-beamer.html | **Beamer** (Laptop) – Klasse wählen, Reiter unten |
 | …/rea-beamer.html?klasse=k1 bzw. ?klasse=k2 | Beamer direkt für 3BFP2/1 bzw. 3BFP2/2 |
 | …/rea.html?teil=tag | Handy, QR-Code auf AB 1 (Christins Tag startet sofort) |
+| …/rea.html?teil=takt | Handy, QR-Code auf AB 1 Aufgabe 3 (Takt-Trainer: „Bitte warten“, bis die Lehrkraft am Beamer „Takt 1“ startet) |
 | …/rea.html?teil=rt | Handy, QR-Code auf AB 2 (Rea-Team) |
 | …/rea.html?teil=o2 | Handy, QR-Code auf AB 3 „Für die Schnellen“ (Sauerstoff) |
 
