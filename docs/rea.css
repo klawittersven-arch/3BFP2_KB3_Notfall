@@ -58,3 +58,8 @@
 .zweiknopf button.klasse{margin:0;border:2px solid #9FB6CC}
 .zweiknopf button.klasse.gewaehlt{background:#1F4E78;color:#fff;border-color:#1F4E78}
 .leiste .nichtich{background:transparent;border:1px solid rgba(255,255,255,.6);color:#fff;font-size:13px;padding:4px 8px;border-radius:8px;width:auto;margin:0}
+/* AB 3: Hinweis „hochkant“ nur bei quer gehaltenem Handy */
+.nur-quer{display:none}
+@media (orientation: landscape) and (max-height: 520px){
+  .nur-quer{display:block;position:sticky;top:44px;z-index:4;margin:8px 0;padding:10px 12px;border-radius:10px;background:#FFF2CC;border:2px solid #E0A800;font-weight:700;font-size:16px;color:#5A4500}
+}

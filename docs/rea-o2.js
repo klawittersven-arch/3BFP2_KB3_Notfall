@@ -140,7 +140,7 @@ function weiterNachSuchbild() {
 }
 function zeigenFertig(sb, letzte) {
   const { app, el } = h;
-  const naechstes = o.teil + 1 < O2.suchbilder.length ? 'Gleich kommt das nächste Suchbild …' : 'Gleich kommt das Flowmeter …';
+  const naechstes = o.teil + 1 < O2.suchbilder.length ? 'Gleich kommt das nächste Suchbild …' : 'Gleich kommt das Flowmeter. Halten Sie das Handy dafür wieder hochkant.';
   app.innerHTML = '';
   app.appendChild(el('h1', { text: O2.titel, style: 'font-size:22px;margin:8px 0 0' }));
   app.appendChild(el('section', { class: 'karte mitte' }, [
@@ -162,6 +162,8 @@ function flow() {
   const f = O2.flow.faelle[o.fall];
   if (!o.flowStand || o.flowStand.id !== f.id) o.flowStand = { id: f.id, fluss: f.start, spo2: ziel(f, f.start) };
   const st = o.flowStand;
+  // Nur sichtbar, wenn das Handy noch quer gehalten wird (vom Suchbild)
+  app.appendChild(el('div', { class: 'nur-quer', text: '📱 Bitte halten Sie das Handy jetzt wieder hochkant – dann ist das Flowmeter übersichtlicher.' }));
   const sek = el('section', { class: 'karte' });
   app.appendChild(sek);
   sek.appendChild(el('div', { class: 'fortschritt' }, [el('span', { text: 'Flowmeter · Fall ' + (o.fall + 1) + ' von ' + O2.flow.faelle.length }), el('span', { class: 'herzen', text: herzenText() })]));
