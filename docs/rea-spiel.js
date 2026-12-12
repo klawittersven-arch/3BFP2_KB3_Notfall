@@ -24,14 +24,14 @@ export function klasseName(raum) { const k = KLASSEN.find((x) => x.raum === raum
 // Bei 3 Personen übernimmt eine Person N und A (Rolle „NA“).
 export const ROLLEN = {
   L: { name: 'Teamleitung', emoji: '🧭', kurz: 'Sie leiten das Team: Sie sagen laut an, was zu tun ist. Sie gehören selbst zum Rettungsteam – manche Aufgaben machen Sie selbst.' },
-  D: { name: 'Drücken', emoji: '🫀', kurz: 'Sie sind für die Herzdruckmassage zuständig.' },
+  D: { name: 'Drücken', emoji: '🫀', kurz: 'Sie sind für die Herzdruckmassage zuständig: im Takt drücken und laut mitzählen.' },
   N: { name: 'Notruf', emoji: '📞', kurz: 'Sie rufen 112 an und holen den Rettungsdienst.' },
   A: { name: 'AED und Koffer', emoji: '⚡', kurz: 'Sie holen AED und Notfallkoffer und bedienen den AED.' },
   NA: { name: 'Notruf, AED und Koffer', emoji: '📞⚡', kurz: 'Sie rufen 112 an, holen AED und Notfallkoffer und bedienen den AED.' },
   H: { name: 'Helfer', emoji: '🤝', kurz: 'Sie helfen dort, wo die Teamleitung Sie braucht.' },
 };
 
-// Alle Knöpfe. falsch: true = gehört nicht in die Reanimation (kostet Strafsekunden).
+// Alle Knöpfe. falsch: true = gehört nicht in die Reanimation (kostet Punkte).
 export const KNOEPFE = {
   ansprechen: { text: 'Ansprechen und an den Schultern rütteln' },
   atmung: { text: 'Atmung prüfen (höchstens 10 Sekunden)' },
@@ -39,6 +39,7 @@ export const KNOEPFE = {
   notruf: { text: '112 anrufen' },
   einweisen: { text: 'Rettungsdienst an der Tür abholen' },
   uebernehmen: { text: 'Herzdruckmassage übernehmen (Wechsel)' },
+  betreuen: { text: 'Angehörige betreuen' },
   aed_holen: { text: 'AED und Notfallkoffer holen' },
   aed_kleben: { text: 'AED einschalten, Elektroden aufkleben' },
   wegtreten: { text: '„Alle weg vom Patienten!“ rufen' },
@@ -65,31 +66,65 @@ export const KNOEPFE = {
 
 const ROLLEN_KNOEPFE = {
   L: ['ansprechen', 'atmung', 'beatmen', 'puls_hand', 'oberkoerper', 'bz'],
-  D: ['boden', 'platz', 'ziehen', 'hdm_start', 'weiterdruecken', 'einweisen', 'beine_hoch', 'seitenlage'],
-  N: ['notruf', 'einweisen', 'uebernehmen', 'angehoerige', 'hausarzt', 'wasser'],
-  A: ['aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'rr', 'fenster'],
-  NA: ['notruf', 'einweisen', 'uebernehmen', 'aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'angehoerige', 'rr', 'fenster'],
-  H: ['uebernehmen', 'begleiten', 'wasser', 'beine_hoch', 'fenster'],
+  D: ['boden', 'platz', 'ziehen', 'hdm_start', 'weiterdruecken', 'uebernehmen', 'einweisen', 'betreuen', 'beine_hoch', 'seitenlage'],
+  N: ['notruf', 'einweisen', 'uebernehmen', 'betreuen', 'angehoerige', 'hausarzt', 'wasser'],
+  A: ['aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'uebernehmen', 'betreuen', 'rr', 'fenster'],
+  NA: ['notruf', 'einweisen', 'uebernehmen', 'betreuen', 'aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'angehoerige', 'rr', 'fenster'],
+  H: ['uebernehmen', 'betreuen', 'begleiten', 'wasser', 'beine_hoch', 'fenster'],
 };
 
-// Schritte: rolle = wer drückt den Knopf. W = Wechsel (H, sonst N bzw. NA). nurMitH = Schritt fällt ohne Helfer weg.
-// vorher = neue Lage, die alle sehen, sobald der Schritt dran ist. info = was danach passiert ist. aed = Anzeige des AED.
+/* Mini-Aufgaben am Handy (nach dem richtigen Knopf):
+ *   notruf     – 112 tippen und mit der Leitstelle sprechen (5 W nach Pflegias Bd. 2, S. 822). Das Team macht parallel weiter.
+ *   aed_kleben – Elektroden an die richtigen Stellen kleben (anterior-apikal, Pflegias Bd. 2, S. 814). Das Team wartet.
+ * Herzdruckmassage: Wer drückt, tippt auf dem Handy wirklich im Takt (100–120 pro Minute) und zählt laut mit. */
+export const MINI = { notruf: { art: 'notruf', block: false }, aed_kleben: { art: 'aed', block: true } };
+
+// Punkte: Jede erledigte Aufgabe +10, schnell umgesetzt (ab Ansage bis zum richtigen Knopf) bis +30.
+export const PUNKTE = {
+  aufgabe: 10, tempo: [[5000, 30], [10000, 15]], falsch: -20, miniFehler: -10,
+  pauseProS: -2, beruehrt: -20, taktMax: 50, geschafft: 50,
+};
+export const WECHSEL_MS = 40000;        // Wechsel bei der Herzdruckmassage (im Spiel nach 40 s Drücken, in echt alle 2 Minuten)
+export const BEATMEN_PAUSE_MS = 6000;   // so lange darf die Herzdruckmassage für 2 Beatmungen pausieren
+
+// Notruf-Gespräch: je Frage die richtige Antwort zuerst, dann zwei falsche (das Handy mischt).
+function notrufGespraech(o) {
+  return [
+    { frage: '„Notruf 112, Feuerwehr und Rettungsdienst. Wo genau ist der Notfall?“', antworten: o.wo },
+    { frage: '„Was ist passiert?“', antworten: o.was },
+    { frage: '„Wie viele Personen sind betroffen?“', antworten: o.wieviele },
+    { frage: '„Welche Verletzungen sehen Sie?“', antworten: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Starke Blutung am Kopf. Wir legen einen Verband an.', 'Das weiß ich nicht. Das soll der Notarzt ansehen.'] },
+    { frage: '„' + o.unterwegs + '“ – Was machen Sie jetzt?', antworten: ['Ich warte, ob die Leitstelle noch Fragen hat.', o.auflegen1, o.auflegen2] },
+  ];
+}
+
+// Schritte: rolle = wer drückt den Knopf (P = wer gerade drückt). nurMitH = Schritt fällt ohne Helfer weg.
+// vorher = neue Lage, die alle sehen, sobald der Schritt dran ist. beginn = Meldung, wenn eine Mini-Aufgabe beginnt.
+// info = was danach passiert ist. aed = Anzeige des AED.
 export const RUNDEN = [
   {
     nr: 1, ort: 'Zimmer von Frau Maler', person: 'Frau Maler', bild: 'bilder/rea/r1_zimmer.jpg',
     lage: 'Mittag im Pflegeheim Sonnenhalde. Frau Maler (71) liegt im Bett und reagiert nicht. Ihr Team ist im Zimmer.',
     schluss: 'Der Notarzt übernimmt. Jetzt kommt die Übergabe – auf Ihrem Arbeitsblatt.',
+    angehoerige: { vorher: 'Wendung: Die Tochter von Frau Maler kommt ins Zimmer. Sie weint und ruft: „Mama!“', info: '{X} bleibt bei der Tochter, erklärt ihr ruhig, was passiert, und betreut sie.' },
+    notrufFertig: '{X}: Der Notruf ist abgesetzt. Rettungsdienst und Notarzt sind unterwegs.',
+    notruf: notrufGespraech({
+      wo: ['Pflegeheim Sonnenhalde, Wohnbereich 2, Zimmer von Frau Maler.', 'Bei uns im Heim! Bitte kommen Sie ganz schnell zu uns!', 'Frau Maler, 71 Jahre alt, sie wohnt hier bei uns im Heim.'],
+      was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Eine Bewohnerin ist umgefallen. Mehr wissen wir nicht.', 'Eine Bewohnerin hat Fieber und ist heute sehr müde.'],
+      wieviele: ['Eine Person ist betroffen: Frau Maler, 71 Jahre.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.', 'Zwei Personen: Frau Maler und ihre Zimmernachbarin.'],
+      unterwegs: 'Rettungsdienst und Notarzt sind unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück ins Zimmer.', auflegen2: 'Ich lege auf und rufe schnell die Tochter an.',
+    }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Frau Maler reagiert nicht.' },
-      { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an. Rettungsdienst und Notarzt kommen.' },
+      { rolle: 'N', knopf: 'notruf', info: '{N} wählt 112 und spricht mit der Leitstelle.' },
       { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
       { rolle: 'L', knopf: 'atmung', info: 'Keine normale Atmung – nur Schnappatmung. Das ist ein Kreislaufstillstand!' },
       { rolle: 'D', knopf: 'boden', info: 'Frau Maler liegt flach auf dem Boden – auf einer harten Unterlage.' },
-      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief.' },
-      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {D} weiter.' },
-      { rolle: 'A', knopf: 'aed_kleben', info: 'Der AED ist an. {D} drückt weiter, während {A} die Elektroden aufklebt.', aed: 'Analyse läuft. Patientin nicht berühren!' },
+      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
+      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
+      { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patientin nicht berühren!' },
       { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Frau Maler.', aed: 'Kein Schock empfohlen. Beginnen Sie sofort mit der Herzdruckmassage.' },
-      { rolle: 'D', knopf: 'weiterdruecken', info: '{D} drückt sofort weiter.' },
+      { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
       { rolle: 'A', knopf: 'doku', info: '{A} holt die Pflegedokumentation für den Notarzt.' },
       { rolle: 'N', knopf: 'einweisen', info: '{N} holt den Notarzt an der Tür ab und bringt ihn ins Zimmer.' },
     ],
@@ -98,19 +133,27 @@ export const RUNDEN = [
     nr: 2, ort: 'Speisesaal', person: 'Herr Brenner', bild: 'bilder/rea/r2_speisesaal.jpg',
     lage: 'Mittagessen im Speisesaal. Herr Brenner (84) sackt vom Stuhl und liegt auf dem Boden. Andere Bewohnerinnen und Bewohner schauen erschrocken.',
     schluss: 'Der Rettungsdienst übernimmt Herrn Brenner.',
+    angehoerige: { vorher: 'Wendung: Die Ehefrau von Herrn Brenner ist zu Besuch. Sie steht neben ihm und weint laut.', info: '{X} kümmert sich um Frau Brenner und erklärt ihr ruhig, was passiert.' },
+    notrufFertig: '{X}: Der Notruf ist abgesetzt. Der Rettungsdienst ist unterwegs.',
+    notruf: notrufGespraech({
+      wo: ['Pflegeheim Sonnenhalde, im Speisesaal im Erdgeschoss.', 'Bei uns im Heim! Bitte kommen Sie ganz schnell zu uns!', 'Herr Brenner, 84 Jahre alt, er wohnt hier bei uns.'],
+      was: ['Ein Bewohner ist bewusstlos und reagiert nicht.', 'Ein Bewohner hat sich beim Essen verschluckt, glaube ich.', 'Ein Bewohner ist vom Stuhl gefallen. Mehr wissen wir nicht.'],
+      wieviele: ['Eine Person ist betroffen: Herr Brenner, 84 Jahre.', 'Viele Bewohner, alle im Speisesaal sind erschrocken.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.'],
+      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück in den Speisesaal.', auflegen2: 'Ich lege auf und rufe schnell seine Ehefrau an.',
+    }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Herr Brenner reagiert nicht.' },
-      { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an. Der Rettungsdienst kommt.' },
+      { rolle: 'N', knopf: 'notruf', info: '{N} wählt 112 und spricht mit der Leitstelle.' },
       { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
       { rolle: 'L', knopf: 'atmung', info: 'Herr Brenner atmet nicht normal. Kreislaufstillstand!' },
       { rolle: 'D', knopf: 'platz', info: 'Tisch und Stühle sind weg. Jetzt ist Platz zum Arbeiten.' },
       { rolle: 'H', knopf: 'begleiten', nurMitH: true, info: '{H} begleitet die anderen Bewohnerinnen und Bewohner aus dem Raum.' },
-      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief.' },
-      { rolle: 'A', knopf: 'aed_kleben', info: 'Der AED ist an. {D} drückt weiter, während {A} die Elektroden aufklebt.', aed: 'Analyse läuft. Patient nicht berühren!' },
+      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
+      { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patient nicht berühren!' },
       { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Herrn Brenner.', aed: 'Schock empfohlen. Niemand berührt den Patienten! Drücken Sie die Schock-Taste.' },
       { rolle: 'A', knopf: 'schock', info: 'Der Schock ist abgegeben.', aed: 'Schock abgegeben. Beginnen Sie sofort mit der Herzdruckmassage.' },
-      { rolle: 'D', knopf: 'weiterdruecken', info: '{D} drückt sofort weiter.' },
-      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske.' },
+      { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
+      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
       { rolle: 'N', knopf: 'einweisen', info: '{N} holt den Rettungsdienst an der Tür ab.' },
     ],
   },
@@ -118,25 +161,34 @@ export const RUNDEN = [
     nr: 3, ort: 'Bad von Frau Lutz', person: 'Frau Lutz', bild: 'bilder/rea/r3_bad.jpg',
     lage: 'Frau Lutz (79) liegt im kleinen Bad auf dem Boden. Es ist sehr eng.',
     schluss: 'Der Rettungsdienst übernimmt Frau Lutz.',
+    angehoerige: { vorher: 'Wendung: Der Sohn von Frau Lutz kommt in den Flur. Er ist aufgeregt und fragt: „Was ist mit Mama?“', info: '{X} betreut den Sohn und erklärt ihm ruhig, was passiert.' },
+    notrufFertig: '{X}: Der Notruf ist abgesetzt. Der Rettungsdienst ist unterwegs.',
+    notruf: notrufGespraech({
+      wo: ['Pflegeheim Sonnenhalde, Wohnbereich 1, im Bad von Frau Lutz.', 'Bei uns im Heim, im Bad! Bitte kommen Sie ganz schnell!', 'Frau Lutz, 79 Jahre alt, sie wohnt hier bei uns im Heim.'],
+      was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Eine Bewohnerin ist im Bad gestürzt. Mehr wissen wir nicht.', 'Eine Bewohnerin hat Fieber und ist heute sehr müde.'],
+      wieviele: ['Eine Person ist betroffen: Frau Lutz, 79 Jahre.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.', 'Zwei Personen: Frau Lutz und eine Pflegekraft.'],
+      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück ins Bad.', auflegen2: 'Ich lege auf und rufe schnell ihren Sohn an.',
+    }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Frau Lutz reagiert nicht.' },
-      { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an. Der Rettungsdienst kommt.' },
+      { rolle: 'N', knopf: 'notruf', info: '{N} wählt 112 und spricht mit der Leitstelle.' },
       { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
       { rolle: 'L', knopf: 'atmung', info: 'Frau Lutz atmet nicht normal. Kreislaufstillstand!' },
       { rolle: 'D', knopf: 'ziehen', info: 'Frau Lutz liegt jetzt auf dem Flur. Dort ist Platz für alle.' },
-      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief.' },
-      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske.' },
-      { rolle: 'A', knopf: 'aed_kleben', info: 'Der AED ist an. {D} drückt weiter, während {A} die Elektroden aufklebt.', aed: 'Analyse läuft. Patientin nicht berühren!' },
+      { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
+      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
+      { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patientin nicht berühren!' },
       { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Frau Lutz.', aed: 'Schock empfohlen. Niemand berührt die Patientin! Drücken Sie die Schock-Taste.' },
       { rolle: 'A', knopf: 'schock', info: 'Der Schock ist abgegeben.', aed: 'Schock abgegeben. Beginnen Sie sofort mit der Herzdruckmassage.' },
-      { rolle: 'W', knopf: 'uebernehmen', vorher: 'Wendung: 2 Minuten sind vorbei. {D} ist erschöpft. Die Herzdruckmassage muss jetzt gewechselt werden – ohne Pause!', info: '{W} übernimmt die Herzdruckmassage. {D} ruht sich kurz aus.' },
-      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske.' },
-      { rolle: 'D', knopf: 'einweisen', info: '{D} holt den Rettungsdienst an der Tür ab.' },
+      { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
+      { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
+      { rolle: 'N', knopf: 'einweisen', info: '{N} holt den Rettungsdienst an der Tür ab.' },
     ],
   },
 ];
 
-export const STRAFE_S = 10;          // falscher Knopf
+export const WECHSEL_TEXT = { vorher: 'Wendung: {P} drückt schon lange und wird müde. Die Herzdruckmassage muss gewechselt werden – ohne Pause! (Im Spiel geht das schneller – in echt wird alle 2 Minuten gewechselt.)', info: '{X} übernimmt die Herzdruckmassage ohne Pause. {Q} ruht sich kurz aus.' };
+
 export const FREIGABE_MS = 15000;    // so lange sind die Knöpfe nach „Verstanden“ offen
 export const TIPP_NACH_MS = 15000;   // Tipp für die Teamleitung
 
@@ -351,7 +403,13 @@ export function rundeVorbereiten(st, nr) {
     if (!v) { g.r = null; continue; }
     const knoepfe = {};
     for (const id of Object.keys(v.rollen)) knoepfe[id] = knoepfeFuer(v.rollen[id], v.rollen);
-    g.r = { nr, leitung: v.leitung, rollen: v.rollen, knoepfe, schritt: 0, start: null, ende: null, straf: 0, frei: {}, meldungen: [], aed: null, seit: null, fehler: {}, zeiten: {}, ichLeite: false, bestaetigt: {}, angetreten: false };
+    g.r = {
+      nr, leitung: v.leitung, rollen: v.rollen, knoepfe, schritt: 0, start: null, ende: null, frei: {}, meldungen: [], aed: null, seit: null, fehler: {}, zeiten: {},
+      ichLeite: false, bestaetigt: {}, angetreten: false,
+      punkte: neuePunkte(), druck: { n: 0, imZiel: 0 }, pauseMs: 0, beruehrt: 0,
+      hdm: { an: false, person: null, haendeWeg: false, pauseBis: 0, laufMs: 0, letzter: 0, freq: 0, wechselGemacht: false },
+      aktion: null, laufend: {}, ereignis: null, ereignisWartet: null, angehoerigeGemacht: false,
+    };
   }
   return true;
 }
@@ -368,17 +426,22 @@ export function rundeBeenden(st, jetzt) {
   st.rt.laeuft = false; st.rt.vorbereitet = false;
   for (const g of st.rt.gruppen) {
     if (g.r && !g.r.ende && g.r.start != null) {
-      g.ergebnisse[g.r.nr] = { zeit: jetzt - g.r.start, straf: g.r.straf, fertig: false, schritte: g.r.schritt };
-      g.r.ende = jetzt; g.r.abgebrochen = true;
+      g.r.ende = jetzt; g.r.abgebrochen = true; g.r.hdm.an = false; g.r.ereignis = null; g.r.aktion = null;
+      g.ergebnisse[g.r.nr] = { zeit: jetzt - g.r.start, punkte: punkteSumme(g.r), teile: punkteTeile(g.r), fertig: false, schritte: g.r.schritt };
     }
   }
   return true;
 }
 
-function namenErsetzen(text, st, g) {
-  return String(text).replace(/\{([LDNAHW])\}/g, (_, r) => {
-    const id = personFuerRolle(g.r.rollen, r);
-    return id && st.personen[id] ? st.personen[id].name : (r === 'L' ? 'Die Teamleitung' : 'Jemand');
+function namenErsetzen(text, st, g, extra) {
+  const r = g.r;
+  const name = (id) => (id && st.personen[id] ? st.personen[id].name : null);
+  return String(text).replace(/\{([LDNAHWPXQ])\}/g, (_, k) => {
+    if (extra && extra[k]) return extra[k];
+    if (k === 'P') return name(r.hdm && r.hdm.person) || name(personFuerRolle(r.rollen, 'D')) || 'Jemand';
+    if (k === 'X' || k === 'Q') return 'Jemand';
+    const id = personFuerRolle(r.rollen, k);
+    return name(id) || (k === 'L' ? 'Die Teamleitung' : 'Jemand');
   });
 }
 
@@ -387,7 +450,110 @@ function lageMelden(st, g) {
   if (sch && sch.vorher) g.r.meldungen.push({ text: namenErsetzen(sch.vorher, st, g), art: 'wendung' });
 }
 
-// Aktion eines Handys im Rea-Team: { typ: 'verstanden' } oder { typ: 'knopf', knopf }
+function melden2(r, text, art, plus) {
+  const m = { text, art };
+  if (plus) m.plus = plus;
+  r.meldungen.push(m);
+  if (r.meldungen.length > 30) r.meldungen.splice(0, r.meldungen.length - 30);
+}
+
+/* ---------- Punkte ---------- */
+function neuePunkte() { return { aufgaben: 0, tempo: 0, fehler: 0, mini: 0, pause: 0, beruehrt: 0 }; }
+export function taktPunkte(r) { const d = r.druck || { n: 0, imZiel: 0 }; return d.n >= 15 ? Math.round(PUNKTE.taktMax * d.imZiel / d.n) : 0; }
+export function punkteTeile(r) {
+  const p = r.punkte || neuePunkte();
+  return { ...p, takt: taktPunkte(r), geschafft: r.ende && !r.abgebrochen ? PUNKTE.geschafft : 0 };
+}
+export function punkteSumme(r) { const t = punkteTeile(r); return Object.values(t).reduce((a, b) => a + b, 0); }
+function tempoBonus(ms) { for (const [bis, p] of PUNKTE.tempo) if (ms <= bis) return p; return 0; }
+
+/* ---------- Was ist gerade dran? ---------- */
+// Ein Ereignis (Wechsel, Angehörige) geht vor dem nächsten Schritt.
+function auftrag(r, g) {
+  if (r.ereignis) return { art: 'ereignis', ereignis: r.ereignis.art, knopf: r.ereignis.knopf, seit: r.ereignis.seit };
+  const sch = schritteFuer(r.nr, g)[r.schritt];
+  return sch ? { art: 'schritt', knopf: sch.knopf, rolle: sch.rolle, sch, seit: r.seit } : null;
+}
+// Wer darf das Ereignis übernehmen? Alle außer Teamleitung und der Person, die gerade drückt.
+function ereignisKandidaten(r, g) {
+  return g.mitglieder.filter((m) => r.rollen[m] && r.rollen[m] !== 'L' && m !== r.hdm.person && !r.laufend[m] && !(r.aktion && r.aktion.id === m));
+}
+function zustaendig(r, g, id, a) {
+  if (!a) return false;
+  if (a.art === 'ereignis') return ereignisKandidaten(r, g).includes(id);
+  if (a.rolle === 'P') return id === r.hdm.person;
+  return personFuerRolle(r.rollen, a.rolle) === id;
+}
+// Für Tests und Testseiten: Wer soll jetzt welchen Knopf drücken?
+export function aktuellerAuftrag(st, g) {
+  const r = g.r;
+  if (!r || r.ende || r.aktion) return null;
+  const a = auftrag(r, g);
+  if (!a) return null;
+  const person = a.art === 'ereignis' ? ereignisKandidaten(r, g)[0] : a.rolle === 'P' ? r.hdm.person : personFuerRolle(r.rollen, a.rolle);
+  return { art: a.art, ereignis: a.ereignis || null, knopf: a.knopf, person: person || null, mini: MINI[a.knopf] ? MINI[a.knopf].art : null };
+}
+
+// Darf die Person, die drückt, gerade loslassen? (eigene Aufgabe dran oder Mini-Aufgabe am Handy)
+function befreit(r, g, id) {
+  if (r.laufend[id] || (r.aktion && r.aktion.id === id)) return true;
+  const a = auftrag(r, g);
+  return !!(a && a.art === 'schritt' && a.rolle !== 'P' && a.knopf !== 'weiterdruecken' && personFuerRolle(r.rollen, a.rolle) === id);
+}
+
+function knopfGeben(r, id, knopf) {
+  const k = r.knoepfe[id];
+  if (!k || k.includes(knopf)) return;
+  k.splice(zufall(k.length + 1), 0, knopf);
+}
+
+/* ---------- Ereignisse: Angehörige (einmal, nach Beginn der Herzdruckmassage) und Wechsel (nach 1 Minute Drücken) ---------- */
+function ereignisPruefen(st, g, jetzt) {
+  const r = g.r;
+  if (!r || r.ende || r.ereignis || r.aktion || r.angetreten === false) return false;
+  const R = RUNDEN[r.nr - 1];
+  if (r.ereignisWartet === 'angehoerige') {
+    const alle = g.mitglieder.filter((m) => r.rollen[m] && r.rollen[m] !== 'L' && m !== r.hdm.person);
+    if (!alle.length) { r.ereignisWartet = null; return false; }      // zu kleines Team: keine Angehörigen
+    if (ereignisKandidaten(r, g).length) {
+      r.ereignisWartet = null;
+      r.ereignis = { art: 'angehoerige', knopf: 'betreuen', seit: jetzt };
+      melden2(r, namenErsetzen(R.angehoerige.vorher, st, g), 'wendung');
+      return true;
+    }
+    return false;
+  }
+  const h = r.hdm;
+  if (h.an && !h.haendeWeg && !h.wechselGemacht && h.laufMs >= WECHSEL_MS && ereignisKandidaten(r, g).length) {
+    r.ereignis = { art: 'wechsel', knopf: 'uebernehmen', seit: jetzt };
+    melden2(r, namenErsetzen(WECHSEL_TEXT.vorher, st, g), 'wendung');
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Abschluss von Schritten ---------- */
+function rundeFertig(g, jetzt) {
+  const r = g.r;
+  r.ende = jetzt; r.hdm.an = false; r.ereignis = null;
+  g.ergebnisse[r.nr] = { zeit: jetzt - r.start, punkte: punkteSumme(r), teile: punkteTeile(r), fertig: true, schritte: r.schritt };
+}
+
+function schrittFertig(st, g, sch, jetzt, plus) {
+  const r = g.r;
+  if (sch.aed) r.aed = sch.aed;
+  melden2(r, namenErsetzen(sch.info, st, g), 'ok', plus);
+  r.schritt++;
+  r.seit = jetzt;
+  if (r.schritt >= schritteFuer(r.nr, g).length) { rundeFertig(g, jetzt); return true; }
+  lageMelden(st, g);
+  ereignisPruefen(st, g, jetzt);
+  return false;
+}
+
+// Aktion eines Handys im Rea-Team:
+//   { typ: 'ichleite' } · { typ: 'verstanden' } · { typ: 'knopf', knopf } · { typ: 'fertig', fehler } (Mini-Aufgabe)
+//   { typ: 'drueck', n, imZiel, pauseMs, beruehrt, freq } (Bericht der Person, die drückt – etwa alle 3 Sekunden)
 export function spielen(st, id, a, jetzt) {
   if (!st.rt || !st.rt.laeuft || !a) return { ok: false, grund: 'ungueltig' };
   const g = st.rt.gruppen.find((x) => x.mitglieder.includes(id));
@@ -415,32 +581,119 @@ export function spielen(st, id, a, jetzt) {
     r.frei[id] = jetzt + FREIGABE_MS;
     return { ok: true, frei: r.frei[id] };
   }
+  if (a.typ === 'drueck') return druckMelden(st, g, id, a, jetzt);
+  if (a.typ === 'fertig') return miniFertig(st, g, id, a, jetzt);
   if (a.typ !== 'knopf' || !KNOEPFE[a.knopf] || !r.knoepfe[id] || !r.knoepfe[id].includes(a.knopf)) return { ok: false, grund: 'ungueltig' };
   if (rolle !== 'L' && !(r.frei[id] > jetzt)) return { ok: true, ergebnis: 'gesperrt' };
-  const schritte = schritteFuer(r.nr, g);
-  const sch = schritte[r.schritt];
-  const richtigePerson = sch ? personFuerRolle(r.rollen, sch.rolle) : null;
   if (rolle !== 'L') r.frei[id] = 0;          // nach jedem Knopf wieder sperren (neue Anweisung abwarten)
-  if (sch && sch.knopf === a.knopf && richtigePerson === id) {
-    r.zeiten[r.schritt] = jetzt - r.seit;
-    if (sch.aed) r.aed = sch.aed;
-    r.meldungen.push({ text: namenErsetzen(sch.info, st, g), art: 'ok' });
-    if (r.meldungen.length > 30) r.meldungen.splice(0, r.meldungen.length - 30);
-    r.schritt++;
-    r.seit = jetzt;
-    if (r.schritt >= schritte.length) {
-      r.ende = jetzt;
-      g.ergebnisse[r.nr] = { zeit: jetzt - r.start, straf: r.straf, fertig: true, schritte: schritte.length };
-      return { ok: true, ergebnis: 'richtig', fertig: true };
+  if (r.aktion) return { ok: true, ergebnis: 'laeuft' };   // Das Team wartet auf den AED
+  const auf = auftrag(r, g);
+  if (auf && auf.knopf === a.knopf && zustaendig(r, g, id, auf)) {
+    const dt = jetzt - auf.seit;
+    const tempo = tempoBonus(dt);
+    r.punkte.aufgaben += PUNKTE.aufgabe; r.punkte.tempo += tempo;
+    const plus = PUNKTE.aufgabe + tempo;
+    if (auf.art === 'ereignis') {
+      const R = RUNDEN[r.nr - 1];
+      let text;
+      if (auf.ereignis === 'wechsel') {
+        const alt = r.hdm.person;
+        r.hdm.person = id; r.hdm.wechselGemacht = true; r.hdm.letzter = jetzt;
+        knopfGeben(r, id, 'weiterdruecken');
+        text = namenErsetzen(WECHSEL_TEXT.info, st, g, { X: name, Q: st.personen[alt] ? st.personen[alt].name : 'Jemand' });
+      } else {
+        r.angehoerigeGemacht = true;
+        text = namenErsetzen(R.angehoerige.info, st, g, { X: name });
+      }
+      r.ereignis = null;
+      r.seit = jetzt;                          // der nächste Schritt wird jetzt angesagt
+      melden2(r, text, 'ok', plus);
+      ereignisPruefen(st, g, jetzt);
+      return { ok: true, ergebnis: 'richtig', plus, tempo };
     }
-    lageMelden(st, g);
-    return { ok: true, ergebnis: 'richtig' };
+    const sch = auf.sch;
+    r.zeiten[r.schritt] = dt;
+    const mini = MINI[a.knopf];
+    if (mini && mini.block) {                  // AED: Das Team wartet, bis die Elektroden kleben
+      r.aktion = { id, knopf: a.knopf, art: mini.art, seit: jetzt };
+      melden2(r, namenErsetzen(sch.beginn || sch.info, st, g), 'ok', plus);
+      return { ok: true, ergebnis: 'richtig', plus, tempo, mini: mini.art };
+    }
+    if (mini) r.laufend[id] = { knopf: a.knopf, art: mini.art, seit: jetzt };   // Notruf: Das Team macht weiter
+    if (a.knopf === 'hdm_start') {
+      r.hdm.an = true; r.hdm.person = id; r.hdm.letzter = jetzt; r.hdm.haendeWeg = false;
+      knopfGeben(r, id, 'weiterdruecken');
+      if (!r.angehoerigeGemacht && RUNDEN[r.nr - 1].angehoerige) r.ereignisWartet = 'angehoerige';
+    }
+    if (a.knopf === 'beatmen' && r.hdm.an && !r.hdm.haendeWeg) r.hdm.pauseBis = jetzt + BEATMEN_PAUSE_MS;
+    if (a.knopf === 'weiterdruecken') { r.hdm.haendeWeg = false; r.hdm.letzter = jetzt; }
+    const fertig = schrittFertig(st, g, sch, jetzt, plus);
+    return { ok: true, ergebnis: 'richtig', plus, tempo, fertig, mini: mini ? mini.art : null };
   }
-  r.straf += STRAFE_S;
-  r.fehler[r.schritt] = (r.fehler[r.schritt] || 0) + 1;
+  r.punkte.fehler += PUNKTE.falsch;
+  const key = auf && auf.art === 'ereignis' ? 'e_' + auf.ereignis : r.schritt;
+  r.fehler[key] = (r.fehler[key] || 0) + 1;
   const knopf = KNOEPFE[a.knopf];
-  r.meldungen.push({ text: (st.personen[id] ? st.personen[id].name : 'Jemand') + ': „' + knopf.text + '“ – ' + (knopf.falsch ? 'das hilft hier nicht.' : 'das ist jetzt nicht dran.') + ' +' + STRAFE_S + ' s', art: 'falsch' });
-  return { ok: true, ergebnis: 'falsch', falscherKnopf: !!knopf.falsch };
+  melden2(r, name + ': „' + knopf.text + '“ – ' + (knopf.falsch ? 'das hilft hier nicht.' : 'das ist jetzt nicht dran.'), 'falsch', PUNKTE.falsch);
+  return { ok: true, ergebnis: 'falsch', falscherKnopf: !!knopf.falsch, plus: PUNKTE.falsch };
+}
+
+// Mini-Aufgabe am Handy ist fertig (fehler = falsche Nummer, falsche Antworten oder falsche Stellen)
+function miniFertig(st, g, id, a, jetzt) {
+  const r = g.r;
+  const fehler = Math.max(0, Math.min(20, Math.round(Number(a.fehler) || 0)));
+  if (r.aktion && r.aktion.id === id) {
+    r.punkte.mini += PUNKTE.miniFehler * fehler;
+    r.aktion = null;
+    const sch = schritteFuer(r.nr, g)[r.schritt];
+    if (r.hdm.an) r.hdm.haendeWeg = true;     // AED analysiert: Hände weg!
+    const fertig = schrittFertig(st, g, sch, jetzt, fehler ? PUNKTE.miniFehler * fehler : 0);
+    return { ok: true, ergebnis: 'fertig', fertig };
+  }
+  if (r.laufend[id]) {
+    delete r.laufend[id];
+    r.punkte.mini += PUNKTE.miniFehler * fehler;
+    const name = st.personen[id] ? st.personen[id].name : 'Jemand';
+    melden2(r, namenErsetzen(RUNDEN[r.nr - 1].notrufFertig, st, g, { X: name }), 'ok', fehler ? PUNKTE.miniFehler * fehler : 0);
+    ereignisPruefen(st, g, jetzt);
+    return { ok: true, ergebnis: 'fertig' };
+  }
+  return { ok: true, ergebnis: 'nichts' };
+}
+
+// Bericht vom Handy der Person, die drückt
+function druckMelden(st, g, id, a, jetzt) {
+  const r = g.r, h = r.hdm;
+  if (!h.an || id !== h.person) return { ok: true, ergebnis: 'drueck', geaendert: false };
+  const zahl = (w, max) => Math.max(0, Math.min(max, Math.round(Number(w) || 0)));
+  const n = zahl(a.n, 100), imZiel = Math.min(n, zahl(a.imZiel, 100)), pauseMs = zahl(a.pauseMs, 10000), beruehrt = zahl(a.beruehrt, 10);
+  let geaendert = false;
+  if (!h.haendeWeg) {
+    r.druck.n += n; r.druck.imZiel += imZiel;
+    h.laufMs += Math.min(5000, Math.max(0, jetzt - (h.letzter || jetzt)));
+    if (pauseMs && jetzt >= h.pauseBis && !befreit(r, g, id)) {
+      r.pauseMs += pauseMs;
+      const neu = PUNKTE.pauseProS * Math.floor(r.pauseMs / 1000);
+      if (neu !== r.punkte.pause) { r.punkte.pause = neu; geaendert = true; }
+    }
+  }
+  h.letzter = jetzt;
+  h.freq = zahl(a.freq, 300);
+  if (beruehrt && h.haendeWeg) {
+    r.beruehrt += beruehrt;
+    r.punkte.beruehrt = PUNKTE.beruehrt * r.beruehrt;
+    const name = st.personen[id] ? st.personen[id].name : 'Jemand';
+    melden2(r, name + ' hat ' + RUNDEN[r.nr - 1].person + ' während der AED-Analyse berührt!', 'falsch', PUNKTE.beruehrt * beruehrt);
+    geaendert = true;
+  }
+  if (ereignisPruefen(st, g, jetzt)) geaendert = true;
+  return { ok: true, ergebnis: 'drueck', geaendert };
+}
+
+// Daten eines Handys für spielen() prüfen (Worker und Testseiten)
+export function aktionAusDaten(d) {
+  const z = (w) => { const n = Number(w); return Number.isFinite(n) ? n : 0; };
+  return { typ: String(d.typ || '').slice(0, 20), knopf: String(d.knopf || '').slice(0, 30), n: z(d.n), imZiel: z(d.imZiel), pauseMs: z(d.pauseMs), beruehrt: z(d.beruehrt), freq: z(d.freq), fehler: z(d.fehler) };
 }
 
 /* ===================== Ansichten ===================== */
@@ -448,12 +701,12 @@ export function spielen(st, id, a, jetzt) {
 export function rangliste(st) {
   if (!st.rt) return [];
   const zeilen = st.rt.gruppen.map((g) => {
-    let summe = 0, runden = 0;
+    let punkte = 0, runden = 0, zeit = 0;
     const je = {};
-    for (const nr of Object.keys(g.ergebnisse)) { const e = g.ergebnisse[nr]; je[nr] = e; if (e.fertig) { summe += e.zeit + e.straf * 1000; runden++; } else summe += 10 * 60000; }
-    return { id: g.id, runden, summe, je };
+    for (const nr of Object.keys(g.ergebnisse)) { const e = g.ergebnisse[nr]; je[nr] = e; punkte += e.punkte || 0; zeit += e.zeit || 0; if (e.fertig) runden++; }
+    return { id: g.id, runden, punkte, zeit, je };
   });
-  zeilen.sort((a, b) => (b.runden - a.runden) || (a.summe - b.summe));
+  zeilen.sort((a, b) => (b.punkte - a.punkte) || (b.runden - a.runden) || (a.zeit - b.zeit));
   return zeilen;
 }
 
@@ -470,20 +723,28 @@ function rtFuerHandy(st, id, jetzt) {
   const r = g.r;
   if (r && r.nr === st.rt.runde) {
     const schritte = schritteFuer(r.nr, g);
-    const sch = schritte[r.schritt];
     const rolle = r.rollen[id];
     aus.r = {
       nr: r.nr, rolle, leitung: r.leitung,
       team: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?', rolle: r.rollen[m] })),
       knoepfe: (r.knoepfe[id] || []).map((k) => ({ k, text: KNOEPFE[k].text })),
-      frei: r.frei[id] || 0, start: r.start, ende: r.ende, straf: r.straf, schritt: r.schritt, gesamt: schritte.length,
+      frei: r.frei[id] || 0, start: r.start, ende: r.ende, punkte: punkteSumme(r), schritt: r.schritt, gesamt: schritte.length,
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
       offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
     };
+    // Herzdruckmassage: Nur das Handy der Person, die drückt, zeigt die Druckfläche
+    const h = r.hdm;
+    aus.r.hdm = { an: h.an, ich: h.person === id, wer: h.person && st.personen[h.person] ? st.personen[h.person].name : null, haendeWeg: h.haendeWeg, pauseBis: h.pauseBis };
+    // Mini-Aufgabe dieses Handys (Notruf, AED)
+    const meine = r.aktion && r.aktion.id === id ? r.aktion : r.laufend[id] || null;
+    aus.r.mini = meine ? { art: meine.art, seit: meine.seit } : null;
+    if (r.ende) aus.r.teile = punkteTeile(r);
     // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist (auch nicht, ob sie es selbst ist)
-    if (rolle === 'L' && sch && r.start != null && !r.ende && r.angetreten !== false) {
-      aus.r.tipp = { ab: r.seit, text: KNOEPFE[sch.knopf].text };
+    if (rolle === 'L' && r.start != null && !r.ende && r.angetreten !== false) {
+      const auf = auftrag(r, g);
+      if (r.aktion) aus.r.tipp = { ab: r.aktion.seit, text: KNOEPFE[r.aktion.knopf].text, warten: true };
+      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text };
     }
   }
   return aus;
@@ -514,7 +775,13 @@ export function beamerAnsicht(st, jetzt, online) {
         const gesamt = r ? schritteFuer(r.nr, g).length : 0;
         return {
           id: g.id, ...team(g, i), mitglieder: g.mitglieder, ergebnisse: g.ergebnisse,
-          r: r ? { leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [], ende: r.ende, straf: r.straf, fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null } : null,
+          r: r ? {
+            leitung: r.leitung, rollen: r.rollen, schritt: r.schritt, gesamt, start: r.start, angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite,
+            offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
+            ende: r.ende, punkte: punkteSumme(r), fehler: r.fehler, zeiten: r.zeiten, aktuell: r.schritt < gesamt ? schritteFuer(r.nr, g)[r.schritt].knopf : null,
+            hdm: { an: r.hdm.an, person: r.hdm.person, haendeWeg: r.hdm.haendeWeg, freq: r.hdm.freq },
+            ereignis: r.ereignis ? r.ereignis.art : null, aktion: r.aktion ? { id: r.aktion.id, art: r.aktion.art } : null, laufend: Object.keys(r.laufend),
+          } : null,
         };
       }),
       rangliste: rangliste(st),

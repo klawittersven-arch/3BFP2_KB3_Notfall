@@ -107,7 +107,7 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
       } else if (weg === '/api/r/melden') {
         erg = await s.melden(geraeteId, d);
       } else {
-        erg = await s.spiel(geraeteId, { typ: String(d.typ || ''), knopf: String(d.knopf || '') });
+        erg = await s.spiel(geraeteId, R.aktionAusDaten(d));
       }
     }
     return antwort(erg, fehlerStatus(erg));
@@ -283,6 +283,7 @@ export class ReaRaum extends DurableObject {
     const erg = R.spielen(d.st, id, a, Date.now());
     if (!erg.ok) return erg;
     if (a.typ === 'verstanden') { await this.sichern(d.st); this.planen([id]); return erg; }
+    if (a.typ === 'drueck') { await this.sichern(d.st); this.planen(erg.geaendert ? this.gruppeVon(d.st, id) : null); return erg; }
     await this.sichern(d.st);
     this.planen(this.gruppeVon(d.st, id));
     return erg;

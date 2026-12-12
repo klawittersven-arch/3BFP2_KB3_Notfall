@@ -196,6 +196,7 @@ function zeigen(neu) {
   if (modul === 'tag') { if (wechsel || neu) tagZeigen(); return; }
   if (modul === 'takt1' || modul === 'takt2') { if (wechsel || neu) taktZeigen(modul === 'takt1' ? 1 : 2); return; }
   if (modul === 'o2') { if (wechsel || neu) o2Zeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-o2' }); return; }
+  if (modul !== 'rt') { padStopp(); miniStopp(); }
   if (modul === 'rt') { rtZeigen(); return; }
   app.innerHTML = '';
   if (modul === 'taktergebnis') { taktErgebnisZeigen(); return; }
@@ -458,16 +459,26 @@ function taktErgebnisZeigen() {
 }
 
 /* ==================== Rea-Team ==================== */
-let rtFeedback = null;     // { art: 'gut'|'schlecht', bis }
+let rtFeedback = null;     // { art: 'gut'|'schlecht'|…, bis, plus, tempo }
 function rtSpielen(daten) {
   return T.senden('/spiel', Object.assign({ raum: s.raum, geraeteId: s.geraeteId }, daten)).then((x) => {
-    if (x.d && x.d.ergebnis === 'falsch') { rtFeedback = { art: 'schlecht', bis: Date.now() + 1500 }; vibrieren([80, 60, 80]); }
-    else if (x.d && x.d.ergebnis === 'richtig') { rtFeedback = { art: 'gut', bis: Date.now() + 900 }; vibrieren(30); }
-    else if (x.d && x.d.ergebnis === 'gesperrt') { rtFeedback = { art: 'gesperrt', bis: Date.now() + 2500 }; }
-    else if (x.d && (x.d.ergebnis === 'warten' || x.d.ergebnis === 'nochnicht')) { rtFeedback = { art: 'warten', bis: Date.now() + 2500 }; }
-    else if (x.d && x.d.ergebnis === 'start') { vibrieren(30); }
+    const d = x.d || {};
+    if (d.ergebnis === 'falsch') { rtFeedback = { art: 'schlecht', bis: Date.now() + 1800, plus: d.plus }; vibrieren([80, 60, 80]); }
+    else if (d.ergebnis === 'richtig') { rtFeedback = { art: 'gut', bis: Date.now() + 1400, plus: d.plus, tempo: d.tempo }; vibrieren(30); }
+    else if (d.ergebnis === 'gesperrt') { rtFeedback = { art: 'gesperrt', bis: Date.now() + 2500 }; }
+    else if (d.ergebnis === 'laeuft') { rtFeedback = { art: 'laeuft', bis: Date.now() + 2500 }; }
+    else if (d.ergebnis === 'warten' || d.ergebnis === 'nochnicht') { rtFeedback = { art: 'warten', bis: Date.now() + 2500 }; }
+    else if (d.ergebnis === 'start') { vibrieren(30); }
     rtZeigen();
   }).catch(() => {});
+}
+function plusText(p) { return p > 0 ? '+' + p : p < 0 ? '−' + Math.abs(p) : ''; }
+function feedbackText(f) {
+  if (f.art === 'gut') return '✔ Richtig! ' + plusText(f.plus || 0) + ' Punkte' + (f.tempo >= 30 ? ' ⚡ sehr schnell!' : f.tempo > 0 ? ' ⚡ schnell!' : '');
+  if (f.art === 'gesperrt') return 'Erst die Anweisung abwarten und „Verstanden“ tippen.';
+  if (f.art === 'warten') return 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.';
+  if (f.art === 'laeuft') return 'Warten Sie: Der AED wird gerade angeschlossen.';
+  return '✘ Das war nicht richtig: ' + plusText(f.plus || -20) + ' Punkte.';
 }
 
 // Hinweis für die Teamleitung zu Beginn jeder Runde
@@ -478,10 +489,246 @@ function leitungHinweis() {
   ]);
 }
 
+/* ---------- Herzdruckmassage: Wer drückt, tippt im Takt (100–120 pro Minute) und zählt laut mit ---------- */
+let pad = null;
+function padStopp() {
+  if (!pad) return;
+  clearInterval(pad.timer); clearInterval(pad.berichtTimer);
+  padBericht();
+  pad = null;
+}
+function padBericht() {
+  const P = pad;
+  if (!P || (!P.nSeit && !P.pauseMs && !P.beruehrt && Date.now() - P.letzterBericht < 2500)) return;
+  const d = { typ: 'drueck', n: P.nSeit, imZiel: P.imZielSeit, pauseMs: Math.round(P.pauseMs), beruehrt: P.beruehrt, freq: P.freq };
+  P.nSeit = 0; P.imZielSeit = 0; P.pauseMs = 0; P.beruehrt = 0; P.letzterBericht = Date.now();
+  T.senden('/spiel', Object.assign({ raum: s.raum, geraeteId: s.geraeteId }, d)).catch(() => {});
+}
+function padHolen(r) {
+  if (pad && pad.nr === r.nr) { padStand(r.hdm); return pad.el; }
+  padStopp();
+  const P = { nr: r.nr, zaehler: 0, intervalle: [], letzterTipp: 0, aktivSeit: Date.now(), letzterTick: Date.now(), pauseMs: 0, beruehrt: 0, beruehrtUm: 0,
+    nSeit: 0, imZielSeit: 0, freq: 0, letzterBericht: Date.now(), stand: {}, neu: true };
+  pad = P;
+  P.titel = el('div', { class: 'padtitel' });
+  P.zahl = el('span', { class: 'padzahl', text: '1' });
+  P.sub = el('span', { class: 'padsub', text: 'Tippen Sie im Takt!' });
+  P.knopf = el('button', { class: 'pad' }, [P.zahl, P.sub]);
+  P.info = el('div', { class: 'padinfo' });
+  P.el = el('div', { class: 'padbox' }, [P.titel, P.knopf, P.info]);
+  P.knopf.addEventListener('pointerdown', (e) => { e.preventDefault(); padTipp(); });
+  P.knopf.addEventListener('contextmenu', (e) => e.preventDefault());
+  P.timer = setInterval(padTick, 250);
+  P.berichtTimer = setInterval(padBericht, 3000);
+  padStand(r.hdm);
+  return P.el;
+}
+function padPause(P) { return !!(P.stand.pauseBis && jetzt() < P.stand.pauseBis); }
+function padStand(h) {
+  const P = pad;
+  const alt = P.stand;
+  P.stand = h || {};
+  // Nach „Hände weg“ oder nach dem Beatmen: neu beginnen, kurze Schonfrist
+  if ((alt.haendeWeg && !P.stand.haendeWeg) || (P.stand.pauseBis && P.stand.pauseBis !== alt.pauseBis)) { P.aktivSeit = Date.now(); P.intervalle = []; P.letzterTipp = 0; }
+  padZeichnen();
+}
+function padZeichnen() {
+  const P = pad;
+  if (!P) return;
+  const rot = !!P.stand.haendeWeg, blau = !rot && padPause(P);
+  P.el.className = 'padbox' + (rot ? ' rot' : blau ? ' blau' : '');
+  if (rot) {
+    P.titel.textContent = '✋ Hände weg! Der AED analysiert.';
+    P.zahl.textContent = '✋'; P.sub.textContent = 'Nicht berühren!';
+    P.info.textContent = 'Erst wieder drücken, wenn die Teamleitung es ansagt.';
+    return;
+  }
+  if (blau) {
+    P.titel.textContent = '🫁 Kurze Pause: Die Teamleitung beatmet 2-mal.';
+    P.zahl.textContent = '🫁'; P.sub.textContent = 'Gleich weiter!';
+    P.info.textContent = 'Danach sofort weiterdrücken: 1, 2, 3 …';
+    return;
+  }
+  P.titel.textContent = '🫀 Sie drücken! Tippen Sie im Takt und zählen Sie laut mit.';
+  P.zahl.textContent = String(P.zaehler || '–'); P.sub.textContent = P.zaehler ? 'von 30' : 'Los!';
+  const ohne = Date.now() - Math.max(P.letzterTipp, P.aktivSeit);
+  if (ohne > 1500) { P.info.textContent = '⚠️ Weiterdrücken! Pausen kosten Punkte.'; P.info.className = 'padinfo warn'; return; }
+  if (P.intervalle.length < 2) { P.info.textContent = 'Ziel: 100–120 pro Minute'; P.info.className = 'padinfo'; return; }
+  const f = P.freq;
+  P.info.textContent = f + ' pro Minute · ' + (f < 98 ? 'zu langsam – schneller!' : f > 122 ? 'zu schnell – langsamer!' : 'gut ✔');
+  P.info.className = 'padinfo ' + (f >= 98 && f <= 122 ? 'gut' : 'warn');
+}
+function padTipp() {
+  const P = pad;
+  if (!P) return;
+  const t = Date.now();
+  if (P.stand.haendeWeg) {
+    if (t - P.beruehrtUm > 2000) { P.beruehrt++; P.beruehrtUm = t; vibrieren([120, 60, 120]); P.el.classList.add('blitz-schlecht'); setTimeout(() => P.el.classList.remove('blitz-schlecht'), 600); padBericht(); }
+    return;
+  }
+  if (padPause(P)) return;
+  if (P.letzterTipp) {
+    const d = t - P.letzterTipp;
+    if (d < 1500) { P.intervalle.push(d); if (P.intervalle.length > 4) P.intervalle.shift(); } else P.intervalle = [];
+  }
+  P.letzterTipp = t;
+  P.zaehler = (P.zaehler % 30) + 1;
+  P.nSeit++;
+  if (P.intervalle.length >= 2) {
+    const m = P.intervalle.reduce((a, b) => a + b, 0) / P.intervalle.length;
+    P.freq = Math.round(60000 / m);
+    if (P.freq >= 98 && P.freq <= 122) P.imZielSeit++;
+  }
+  vibrieren(8);
+  padZeichnen();
+}
+function padTick() {
+  const P = pad;
+  if (!P) return;
+  const t = Date.now();
+  const dt = t - P.letzterTick;
+  P.letzterTick = t;
+  if (!P.stand.haendeWeg && !padPause(P)) {
+    const ohne = t - Math.max(P.letzterTipp, P.aktivSeit);
+    if (ohne > 1500) P.pauseMs += Math.min(dt, ohne - 1500);
+  }
+  padZeichnen();
+}
+
+/* ---------- Mini-Aufgaben: Notruf (Ziffernfeld + Leitstelle) und AED (Elektroden aufkleben) ---------- */
+let mini = null;
+function miniStopp() { mini = null; }
+function miniHolen(r) {
+  const key = r.nr + ':' + r.mini.art + ':' + r.mini.seit;
+  if (mini && mini.key === key) return mini.el;
+  mini = { key, fehler: 0, gesendet: false, neu: true };
+  mini.el = r.mini.art === 'notruf' ? notrufBauen(r) : aedBauen();
+  return mini.el;
+}
+function miniSenden() {
+  if (!mini || mini.gesendet) return;
+  mini.gesendet = true;
+  T.senden('/spiel', { raum: s.raum, geraeteId: s.geraeteId, typ: 'fertig', fehler: mini.fehler }).then(() => rtZeigen()).catch(() => { mini.gesendet = false; });
+}
+
+function notrufBauen(r) {
+  const M = mini;
+  const fragen = (RUNDEN[r.nr - 1] || RUNDEN[0]).notruf;
+  const box = el('div', { class: 'mini' });
+  box.appendChild(el('div', { class: 'minititel', text: '📞 Notruf absetzen' }));
+  const inhalt = el('div');
+  box.appendChild(inhalt);
+  let nummer = '';
+  function waehlen(meldung) {
+    inhalt.innerHTML = '';
+    inhalt.appendChild(el('p', { text: 'Welche Nummer wählen Sie? Tippen Sie die Nummer und dann „Anrufen“.' }));
+    const anzeige = el('div', { class: 'nummer', text: nummer || ' ' });
+    inhalt.appendChild(anzeige);
+    if (meldung) inhalt.appendChild(el('div', { class: 'rueck schlecht', text: meldung }));
+    const feld = el('div', { class: 'ziffern' });
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach((z) => {
+      if (z === '✓') { feld.appendChild(el('button', { class: 'anrufen', text: '📞', onclick: anrufen })); return; }
+      feld.appendChild(el('button', { text: z, onclick: () => { nummer = z === '⌫' ? nummer.slice(0, -1) : (nummer + z).slice(0, 6); anzeige.textContent = nummer || ' '; } }));
+    });
+    inhalt.appendChild(feld);
+    inhalt.appendChild(el('button', { class: 'gross', style: 'margin-top:10px', text: '📞 Anrufen', onclick: anrufen }));
+  }
+  function anrufen() {
+    if (nummer === '112') { gespraech(0, null); return; }
+    M.fehler++;
+    const m = nummer === '110' ? '110 ist die Polizei. Für Rettungsdienst und Notarzt: 112.' : 'Falsche Nummer. Der Notruf für Rettungsdienst und Notarzt ist 112.';
+    nummer = '';
+    vibrieren([80, 60, 80]);
+    waehlen(m + ' (−10 Punkte)');
+  }
+  const verlauf = [];
+  function gespraech(i, falsch) {
+    inhalt.innerHTML = '';
+    const chat = el('div', { class: 'chat' });
+    verlauf.slice(-2).forEach((b) => chat.appendChild(el('div', { class: 'blase ' + b.wer, text: b.text })));
+    if (i >= fragen.length) {
+      chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: „Danke. Bleiben Sie ruhig, Hilfe ist unterwegs.“ Die Leitstelle beendet das Gespräch.' }));
+      inhalt.appendChild(chat);
+      inhalt.appendChild(el('p', { class: 'klein', text: 'Richtig: Erst auflegen, wenn die Leitstelle das Gespräch beendet (Warten auf Rückfragen).' }));
+      inhalt.appendChild(el('button', { class: 'verstanden', text: '✔ Zurück zum Team', onclick: miniSenden }));
+      return;
+    }
+    const f = fragen[i];
+    if (falsch) chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: „Das hilft mir so nicht weiter. Bitte noch einmal.“ (−10 Punkte)' }));
+    chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: ' + f.frage }));
+    inhalt.appendChild(chat);
+    const ant = el('div', { class: 'antworten' });
+    mischen(f.antworten.map((t, k) => ({ t, k }))).forEach((x) => ant.appendChild(el('button', { text: x.t, onclick: () => {
+      if (x.k === 0) { verlauf.push({ wer: 'ls', text: 'Leitstelle: ' + f.frage }, { wer: 'ich', text: 'Sie: „' + x.t + '“' }); vibrieren(20); gespraech(i + 1, false); }
+      else { M.fehler++; vibrieren([80, 60, 80]); gespraech(i, true); }
+    } })));
+    inhalt.appendChild(ant);
+  }
+  waehlen('');
+  return box;
+}
+
+// Elektroden: anterior-apikal (rechts unter dem Schlüsselbein, links seitlich unter der Achsel) – Pflegias Bd. 2, S. 814
+const AED_STELLEN = [
+  { id: 'r_oben', x: 100, y: 96, richtig: true }, { id: 'l_oben', x: 200, y: 96 }, { id: 'mitte', x: 150, y: 150 },
+  { id: 'l_seite', x: 238, y: 200, richtig: true }, { id: 'r_seite', x: 62, y: 200 }, { id: 'bauch', x: 150, y: 262 },
+];
+function aedBauen() {
+  const M = mini;
+  const box = el('div', { class: 'mini' });
+  box.appendChild(el('div', { class: 'minititel', text: '⚡ AED: Elektroden aufkleben' }));
+  box.appendChild(el('p', { text: 'Wohin kommen die 2 Elektroden? Tippen Sie auf die 2 richtigen Stellen.' }));
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 300 330');
+  svg.setAttribute('class', 'torso');
+  const teil = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k of Object.keys(a)) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  teil('rect', { x: 128, y: 0, width: 44, height: 40, rx: 10, fill: '#F2D3B8', stroke: '#8A6A50', 'stroke-width': 2 });
+  teil('path', { d: 'M62 48 Q150 30 238 48 L272 92 L258 318 L42 318 L28 92 Z', fill: '#F6DEC8', stroke: '#8A6A50', 'stroke-width': 3 });
+  teil('path', { d: 'M150 66 L80 58 M150 66 L220 58', stroke: '#B08A6A', 'stroke-width': 3, fill: 'none' });
+  teil('path', { d: 'M150 70 L150 196', stroke: '#C9A588', 'stroke-width': 2, fill: 'none' });
+  teil('circle', { cx: 112, cy: 150, r: 4, fill: '#B08A6A' }); teil('circle', { cx: 188, cy: 150, r: 4, fill: '#B08A6A' });
+  teil('circle', { cx: 150, cy: 288, r: 4, fill: '#B08A6A' });
+  const txt = (x, y, t) => { const e = teil('text', { x, y, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#1F4E78' }); e.textContent = t; };
+  txt(52, 326, 'rechts'); txt(248, 326, 'links');
+  const gesetzt = {};
+  const meldung = el('div', { class: 'klein', style: 'min-height:22px;margin-top:6px', text: '' });
+  AED_STELLEN.forEach((p) => {
+    const c = teil('circle', { cx: p.x, cy: p.y, r: 21, fill: 'rgba(31,78,120,.15)', stroke: '#1F4E78', 'stroke-width': 2, 'stroke-dasharray': '5 4', class: 'stelle' });
+    c.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (gesetzt[p.id] || M.gesendet) return;
+      if (p.richtig) {
+        gesetzt[p.id] = true;
+        c.setAttribute('fill', '#FFFFFF'); c.removeAttribute('stroke-dasharray'); c.setAttribute('stroke', '#2E8B57'); c.setAttribute('stroke-width', 4);
+        const z = teil('text', { x: p.x, y: p.y + 6, 'text-anchor': 'middle', 'font-size': 18 }); z.textContent = '⚡';
+        vibrieren(25);
+        if (Object.keys(gesetzt).length === 2) {
+          meldung.className = 'rueck gut';
+          meldung.textContent = '✔ Richtig: rechts unter dem Schlüsselbein und links seitlich unter der Achsel. Der AED analysiert jetzt.';
+          miniSenden();
+        } else { meldung.className = 'klein'; meldung.textContent = 'Gut! Wo kommt die zweite Elektrode hin?'; }
+      } else {
+        M.fehler++;
+        vibrieren([80, 60, 80]);
+        c.setAttribute('fill', 'rgba(192,57,43,.35)'); setTimeout(() => c.setAttribute('fill', 'rgba(31,78,120,.15)'), 700);
+        meldung.className = 'rueck schlecht';
+        meldung.textContent = 'Nicht hier (−10 Punkte).' + (M.fehler >= 2 ? ' Tipp: wie auf der Verpackung – eine rechts unter dem Schlüsselbein, eine links seitlich unter der Achsel.' : ' Denken Sie an das Bild auf der Elektroden-Verpackung.');
+      }
+    });
+  });
+  box.appendChild(svg);
+  box.appendChild(meldung);
+  return box;
+}
+
 function rtZeigen() {
   clearInterval(uhrTimer);
   const rt = s.stand && s.stand.rt;
   app.innerHTML = '';
+  const r0 = rt && rt.r;
+  if (!r0 || !r0.hdm || !r0.hdm.ich || !r0.hdm.an || r0.ende || r0.start == null) padStopp();
+  if (!r0 || !r0.mini || r0.ende) miniStopp();
   if (!rt || !rt.gruppe) {
     app.appendChild(el('section', { class: 'karte mitte' }, [el('div', { class: 'gross-emoji', text: '🎲' }), el('h2', { text: 'Rea-Team' }), el('p', { text: 'Gleich werden die Teams ausgelost. Schauen Sie zum Beamer.' })]));
     return;
@@ -507,7 +754,8 @@ function rtZeigen() {
       R ? el('img', { class: 'bildkarte', src: R.bild, alt: '' }) : null,
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
-      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihrer Rolle? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
+      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihnen? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
+      el('p', { class: 'klein', text: '⭐ Punkte: Jede erledigte Aufgabe +10. Schnell umgesetzt: bis zu +30 extra. Falscher Knopf: −20.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
     ]));
     return;
@@ -515,10 +763,16 @@ function rtZeigen() {
   if (r.ende) {
     const e = rt.ergebnisse && rt.ergebnisse[r.nr];
     const R = RUNDEN[r.nr - 1];
+    const t = r.teile || (e && e.teile) || null;
+    const zeile = (txt, w) => (w ? el('li', {}, [el('span', { text: txt }), el('b', { class: w > 0 ? 'pos' : 'neg', text: plusText(w) })]) : null);
     app.appendChild(el('section', { class: 'karte mitte' }, [
       el('div', { class: 'gross-emoji', text: r.abgebrochen ? '⏹️' : '✅' }),
       el('h2', { text: r.abgebrochen ? 'Runde beendet' : 'Geschafft!' }),
-      e ? el('p', { html: 'Zeit: <b>' + mmss(e.zeit) + '</b> · Strafe: <b>' + e.straf + ' s</b>' }) : null,
+      e ? el('p', { html: '⭐ <b>' + e.punkte + ' Punkte</b> · Zeit: ' + mmss(e.zeit) }) : null,
+      t ? el('ul', { class: 'punkteliste' }, [
+        zeile('Aufgaben', t.aufgaben), zeile('Tempo-Bonus ⚡', t.tempo), zeile('Guter Drucktakt', t.takt), zeile('Runde geschafft', t.geschafft),
+        zeile('Falsche Knöpfe', t.fehler), zeile('Fehler bei Notruf und AED', t.mini), zeile('Pausen beim Drücken', t.pause), zeile('Berührt während der Analyse', t.beruehrt),
+      ]) : null,
       R && !r.abgebrochen ? el('p', { text: R.schluss }) : null,
       el('p', { class: 'klein', text: 'Die Rangliste sehen Sie am Beamer.' }),
     ]));
@@ -561,31 +815,37 @@ function rtZeigen() {
   }
   // Runde läuft
   const sek = el('section', { class: 'karte' });
-  const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Schritt ' + (r.schritt + 1) + '/' + r.gesamt }), el('span', { text: '' })]);
+  const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt }), el('span', { text: '' })]);
   sek.appendChild(uhr);
   sek.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
   if (rtFeedback && rtFeedback.bis > Date.now()) {
-    sek.appendChild(el('div', { class: 'rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: rtFeedback.art === 'gut' ? '✔ Richtig!' : rtFeedback.art === 'gesperrt' ? 'Erst die Anweisung abwarten und „Verstanden“ tippen.' : rtFeedback.art === 'warten' ? 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' : '✘ Das war nicht richtig: +10 Sekunden.' }));
+    sek.appendChild(el('div', { class: 'rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: feedbackText(rtFeedback) }));
     setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
   }
   if (r.aed) sek.appendChild(el('div', { class: 'aed', html: '<b>⚡ AED:</b> ' + r.aed.replace(/[<>&]/g, '') }));
+  // Druckfläche für die Person, die gerade drückt
+  const druecke = r.hdm && r.hdm.ich && r.hdm.an;
+  if (druecke) sek.appendChild(padHolen(r));
   const feed = el('ul', { class: 'feed' });
-  r.meldungen.slice().reverse().slice(0, 2).forEach((m) => feed.appendChild(el('li', { class: m.art, text: m.text })));
+  r.meldungen.slice().reverse().slice(0, 2).forEach((m) => feed.appendChild(el('li', { class: m.art }, [el('span', { text: m.text }), m.plus ? el('b', { class: 'plus ' + (m.plus > 0 ? 'pos' : 'neg'), text: ' ' + plusText(m.plus) }) : null])));
   if (!r.meldungen.length) feed.appendChild(el('li', { class: 'wendung', text: (RUNDEN[r.nr - 1] || {}).lage || 'Los geht’s!' }));
   sek.appendChild(feed);
   let tippBox = null;
-  if (r.rolle === 'L') {
+  if (r.mini) {
+    // Notruf oder AED: Mini-Aufgabe statt der Knöpfe
+    sek.appendChild(miniHolen(r));
+  } else if (r.rolle === 'L') {
     tippBox = el('div', { class: 'tipp ansage', hidden: true });
     sek.appendChild(tippBox);
     sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: 'Das machen Sie selbst:' }));
-    sek.appendChild(el('div', { class: 'knoepfe' }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
   } else {
     const frei = r.frei > jetzt();
-    if (!frei) sek.appendChild(el('button', { class: 'verstanden', text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
+    if (!frei) sek.appendChild(el('button', { class: 'verstanden' + (druecke ? ' klein' : ''), text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
     const leiste2 = el('div', { class: 'freileiste', style: 'width:' + (frei ? 100 : 0) + '%' });
     if (frei) sek.appendChild(el('p', { class: 'ok', style: 'margin:8px 0 0', text: 'Jetzt den richtigen Knopf tippen:' }));
     if (frei) sek.appendChild(leiste2);
-    sek.appendChild(el('div', { class: 'knoepfe' + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
     if (frei) {
       const bis = r.frei;
       const t = () => { const rest = bis - jetzt(); leiste2.style.width = Math.max(0, 100 * rest / 15000) + '%'; if (rest <= 0 && s.modul === 'rt') rtZeigen(); };
@@ -593,28 +853,36 @@ function rtZeigen() {
     }
   }
   app.appendChild(sek);
-  // Neuer Schritt → nach oben, damit die neue Lage sichtbar ist
+  // Druckfläche oder Mini-Aufgabe neu? Dann dorthin scrollen
+  if (druecke && pad && pad.neu) { pad.neu = false; window.scrollTo(0, 0); }
+  if (r.mini && mini && mini.neu) { mini.neu = false; setTimeout(() => { try { mini.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* alt */ } }, 50); }
+  // Neuer Schritt → nach oben, damit die neue Lage sichtbar ist (nicht beim Drücken: dort bleibt die Fläche stehen)
   const marke = r.nr + ':' + r.schritt;
-  if (marke !== s.rtMarke) { s.rtMarke = marke; window.scrollTo(0, 0); }
+  if (marke !== s.rtMarke) { s.rtMarke = marke; if (!druecke) window.scrollTo(0, 0); }
   const tick = () => {
-    uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + (r.straf ? ' +' + r.straf + ' s' : '');
+    uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + ' · ⭐ ' + (r.punkte || 0);
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
-        if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text) {
-          tippBox.dataset.text = r.tipp.ab + r.tipp.text;
+        if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text + !!r.tipp.warten) {
+          tippBox.dataset.text = r.tipp.ab + r.tipp.text + !!r.tipp.warten;
           tippBox.hidden = false;
           tippBox.innerHTML = '';
-          // Immer gleich aufgebaut: Die Teamleitung muss selbst erkennen, ob sie die Aufgabe weitergibt oder selbst macht
-          tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
-          tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
-          tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
+          if (r.tipp.warten) {
+            tippBox.appendChild(el('div', { class: 'klein', text: '⏳ Bitte kurz warten:' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '“ läuft gerade.' }));
+          } else {
+            // Immer gleich aufgebaut: Die Teamleitung muss selbst erkennen, ob sie die Aufgabe weitergibt oder selbst macht
+            tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
+          }
         }
       } else tippBox.hidden = true;
     }
-    if (r.rolle !== 'L' && r.frei && r.frei > jetzt()) {
+    if (r.rolle !== 'L' && !r.mini && r.frei && r.frei > jetzt()) {
       const lb = app.querySelector('.freileiste');
       if (lb) lb.style.width = Math.max(0, 100 * (r.frei - jetzt()) / 15000) + '%';
-    } else if (r.rolle !== 'L' && app.querySelector('.freileiste')) { rtZeigen(); }
+    } else if (r.rolle !== 'L' && !r.mini && app.querySelector('.freileiste')) { rtZeigen(); }
   };
   tick();
   uhrTimer = setInterval(tick, 250);

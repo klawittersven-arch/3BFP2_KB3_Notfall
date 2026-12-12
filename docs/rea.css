@@ -45,7 +45,7 @@
 .knoepfe button{padding:14px;font-size:17px;font-weight:600;text-align:left;background:#EEF3F8;border:2px solid #C8D6E5;color:#1E2B33}
 .knoepfe.gesperrt button{opacity:.4}
 .freileiste{height:8px;border-radius:4px;background:#2E8B57;transition:width .25s linear;margin-top:4px}
-.uhrzeile{display:flex;justify-content:space-between;font-weight:700;font-size:18px;color:#1F4E78;margin:4px 0}
+.uhrzeile{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;font-weight:700;font-size:18px;color:#1F4E78;margin:4px 0}
 .blitz-gut{animation:gut .6s}.blitz-schlecht{animation:schlecht .6s}
 @keyframes gut{0%{background:#7CDA8B}100%{background:inherit}}
 @keyframes schlecht{0%{background:#F26B6B}100%{background:inherit}}
@@ -67,3 +67,36 @@
 .tipp.ansage{background:#FFF2CC;border:2px solid #E0A800;border-radius:12px;padding:10px 12px;margin:10px 0 4px}
 .tipp.ansage .ansage-text{font-size:21px;font-weight:800;color:#3B2F00;margin:4px 0}
 .tipp.leitung-hinweis{text-align:left}
+/* Rea-Team: Druckfläche (wer drückt, tippt im Takt) */
+.padbox{border:3px solid #2E8B57;background:#E2EFDA;border-radius:16px;padding:8px 10px 10px;margin:8px 0;text-align:center}
+.padbox.rot{border-color:#C0392B;background:#FCE4E4}
+.padbox.blau{border-color:#2E75B6;background:#DEEBF7}
+.padtitel{font-weight:800;font-size:16px;color:#1E2B33;margin-bottom:6px}
+.pad{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:170px;margin:0;border:0;border-radius:22px;background:#C0392B;color:#fff;box-shadow:0 6px 0 #7B241C;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad:active{transform:translateY(4px);box-shadow:0 2px 0 #7B241C}
+.padbox.rot .pad{background:#7F8C8D;box-shadow:0 6px 0 #4D5656}
+.padbox.blau .pad{background:#2E75B6;box-shadow:0 6px 0 #1F4E78}
+.padzahl{font-size:64px;font-weight:800;line-height:1}
+.padsub{font-size:16px;font-weight:700;opacity:.9}
+.padinfo{font-size:16px;font-weight:700;margin-top:8px;color:#1E2B33}
+.padinfo.gut{color:#1E7B34}.padinfo.warn{color:#B85C00}
+.verstanden.klein{padding:12px;font-size:20px;margin:8px 0}
+.knoepfe.kompakt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.knoepfe.kompakt button{padding:8px;font-size:14px}
+.feed .plus{white-space:nowrap}
+.plus.pos,.punkteliste .pos{color:#1E7B34}.plus.neg,.punkteliste .neg{color:#B03030}
+.punkteliste{list-style:none;padding:0;margin:8px auto;max-width:340px;text-align:left}
+.punkteliste li{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid #E1E8EF;font-size:16px}
+/* Rea-Team: Mini-Aufgaben (Notruf, AED) */
+.mini{border:3px solid #E0A800;background:#FFFBEA;border-radius:14px;padding:10px 12px;margin:8px 0}
+.minititel{font-weight:800;font-size:19px;margin-bottom:4px}
+.nummer{font-size:36px;font-weight:800;letter-spacing:8px;text-align:center;background:#fff;border:2px solid #C8D6E5;border-radius:12px;min-height:54px;line-height:50px;margin:6px 0}
+.ziffern{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.ziffern button{font-size:26px;font-weight:700;padding:12px 0;margin:0;background:#fff;border:2px solid #C8D6E5;color:#1E2B33;border-radius:12px}
+.ziffern button.anrufen{background:#2E8B57;color:#fff;border-color:#2E8B57}
+.chat .blase{border-radius:12px;padding:8px 10px;margin:6px 0;font-size:16px}
+.chat .blase.ls{background:#EEF3F8;margin-right:24px}
+.chat .blase.ich{background:#E2EFDA;margin-left:24px}
+.antworten button{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;font-size:16px;font-weight:600;background:#fff;border:2px solid #C8D6E5;color:#1E2B33;border-radius:12px}
+svg.torso{display:block;width:100%;max-width:330px;margin:4px auto;touch-action:manipulation}
+svg.torso .stelle{cursor:pointer}

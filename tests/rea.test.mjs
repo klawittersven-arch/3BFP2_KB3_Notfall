@@ -46,28 +46,56 @@ function spieleDurch(n, falschEinmal) {
       pruefe(g.r.angetreten === true, 'Team angetreten');
       const hv1 = R.handyAnsicht(st, g.r.leitung, t);
       pruefe(hv1.rt.r.tipp && hv1.rt.r.tipp.ab <= t && !('name' in hv1.rt.r.tipp) && !('rolle' in hv1.rt.r.tipp), 'Ansage sofort, ohne Namen und Rolle');
-      let sicherheit = 0, fehlerGemacht = false;
-      while (!g.r.ende && sicherheit++ < 60) {
-        const schritte = R.RUNDEN[nr - 1].schritte.filter((s) => !s.nurMitH || Object.values(g.r.rollen).includes('H'));
-        const s = schritte[g.r.schritt];
-        const wer = R.personFuerRolle(g.r.rollen, s.rolle);
-        pruefe(!!wer, 'Gruppe ' + g.id + ' (' + g.mitglieder.length + '): jemand für ' + s.rolle);
-        pruefe(g.r.knoepfe[wer].includes(s.knopf), 'Gruppe ' + g.id + ': ' + wer + ' (' + g.r.rollen[wer] + ') hat Knopf ' + s.knopf);
+      let sicherheit = 0, fehlerGemacht = false, wechselGeprueft = false, angehoerigeGesehen = false;
+      while (!g.r.ende && sicherheit++ < 100) {
+        if (g.r.ereignis && g.r.ereignis.art === 'angehoerige') angehoerigeGesehen = true;
+        // Drücken: Berichte vom Handy, bis nach 1 Minute der Wechsel kommt
+        if (!wechselGeprueft && g.r.hdm.an && !g.r.hdm.haendeWeg && !g.r.ereignis && !g.r.aktion) {
+          wechselGeprueft = true;
+          const p0 = g.r.hdm.person;
+          for (let i = 0; i < 20 && !g.r.ereignis; i++) { t += 4000; R.spielen(st, p0, { typ: 'drueck', n: 8, imZiel: 7, pauseMs: 0, beruehrt: 0, freq: 110 }, t); }
+          const kand = g.mitglieder.filter((m) => g.r.rollen[m] !== 'L' && m !== p0);
+          if (kand.length) pruefe(g.r.ereignis && g.r.ereignis.art === 'wechsel', 'Wechsel nach 40 s Drücken (' + g.mitglieder.length + ')');
+          else pruefe(!g.r.ereignis, 'kein Wechsel ohne zweite Person');
+        }
+        const auf = R.aktuellerAuftrag(st, g);
+        pruefe(!!auf && !!auf.person, 'Gruppe ' + g.id + ' (' + g.mitglieder.length + '): jemand für ' + (auf && auf.knopf));
+        if (!auf || !auf.person) break;
+        const wer = auf.person;
+        pruefe(g.r.knoepfe[wer].includes(auf.knopf), 'Gruppe ' + g.id + ': ' + wer + ' (' + g.r.rollen[wer] + ') hat Knopf ' + auf.knopf);
         t += 3000;
         if (falschEinmal && !fehlerGemacht && g.r.rollen[wer] !== 'L') {
-          const e0 = R.spielen(st, wer, { typ: 'knopf', knopf: s.knopf }, t);
+          const e0 = R.spielen(st, wer, { typ: 'knopf', knopf: auf.knopf }, t);
           pruefe(e0.ergebnis === 'gesperrt', 'ohne „Verstanden“ gesperrt');
           R.spielen(st, wer, { typ: 'verstanden' }, t);
           const falsch = g.r.knoepfe[wer].find((k) => R.KNOEPFE[k].falsch);
-          if (falsch) { const e1 = R.spielen(st, wer, { typ: 'knopf', knopf: falsch }, t); pruefe(e1.ergebnis === 'falsch', 'falscher Knopf erkannt'); }
+          if (falsch) { const vor = R.punkteSumme(g.r); const e1 = R.spielen(st, wer, { typ: 'knopf', knopf: falsch }, t); pruefe(e1.ergebnis === 'falsch' && R.punkteSumme(g.r) === vor + R.PUNKTE.falsch, 'falscher Knopf: −20 Punkte'); }
           fehlerGemacht = true;
         }
         if (g.r.rollen[wer] !== 'L') R.spielen(st, wer, { typ: 'verstanden' }, t);
-        const e = R.spielen(st, wer, { typ: 'knopf', knopf: s.knopf }, t);
-        pruefe(e.ergebnis === 'richtig', 'Schritt ' + s.knopf + ' richtig (' + JSON.stringify(e) + ')');
+        const e = R.spielen(st, wer, { typ: 'knopf', knopf: auf.knopf }, t);
+        pruefe(e.ergebnis === 'richtig', 'Schritt ' + auf.knopf + ' richtig (' + JSON.stringify(e) + ')');
+        if (e.mini === 'aed') {
+          pruefe(R.aktuellerAuftrag(st, g) === null, 'Team wartet, bis die Elektroden kleben');
+          const hv = R.handyAnsicht(st, g.r.leitung, t);
+          pruefe(hv.rt.r.tipp && hv.rt.r.tipp.warten, 'Teamleitung sieht: warten');
+          pruefe(R.handyAnsicht(st, wer, t).rt.r.mini.art === 'aed', 'AED-Aufgabe am Handy');
+          R.spielen(st, wer, { typ: 'fertig', fehler: 1 }, t);
+          pruefe(g.r.hdm.haendeWeg, 'AED analysiert: Hände weg');
+          const p = g.r.hdm.person, vor = R.punkteSumme(g.r);
+          R.spielen(st, p, { typ: 'drueck', n: 3, imZiel: 0, pauseMs: 0, beruehrt: 1, freq: 0 }, t);
+          pruefe(R.punkteSumme(g.r) === vor + R.PUNKTE.beruehrt, 'Berühren während der Analyse: −20');
+        }
+        if (e.mini === 'notruf') {
+          pruefe(!!g.r.laufend[wer] && R.handyAnsicht(st, wer, t).rt.r.mini.art === 'notruf', 'Notruf läuft am Handy, das Team macht weiter');
+          R.spielen(st, wer, { typ: 'fertig', fehler: 0 }, t);
+          pruefe(!g.r.laufend[wer], 'Notruf fertig');
+        }
+        if (auf.knopf === 'hdm_start') pruefe(R.handyAnsicht(st, wer, t).rt.r.hdm.ich === true, 'Druckfläche beim Drücken');
       }
+      if (g.mitglieder.length >= 3) pruefe(angehoerigeGesehen || g.r.angehoerigeGemacht, 'Angehörige kommen (' + g.mitglieder.length + ')');
       pruefe(!!g.r.ende, 'Gruppe ' + g.id + ' Runde ' + nr + ' fertig');
-      pruefe(g.ergebnisse[nr] && g.ergebnisse[nr].fertig, 'Ergebnis gespeichert');
+      pruefe(g.ergebnisse[nr] && g.ergebnisse[nr].fertig && g.ergebnisse[nr].punkte > 100, 'Ergebnis mit Punkten gespeichert (' + (g.ergebnisse[nr] && g.ergebnisse[nr].punkte) + ')');
       // Handy-Ansicht der Teamleitung
       const hv = R.handyAnsicht(st, g.r.leitung, t);
       pruefe(hv.rt && hv.rt.r && hv.rt.r.rolle === 'L', 'Teamleitung sieht ihre Rolle');
@@ -92,7 +120,7 @@ spieleDurch(21, true);
 spieleDurch(3, false);
 spieleDurch(7, true);
 
-/* ---------- Strafsekunden und Nachzügler ---------- */
+/* ---------- Minuspunkte und Nachzügler ---------- */
 {
   const st = R.neuerStand();
   for (let i = 0; i < 8; i++) R.anmelden(st, 'idx' + String(i).padStart(6, '0'), 'P' + i, false, 0);
@@ -107,7 +135,7 @@ spieleDurch(7, true);
   R.spielen(st, l, { typ: 'ichleite' }, 50);
   for (const m of Object.keys(g.r.rollen)) if (m !== l) R.spielen(st, m, { typ: 'verstanden' }, 50);
   const e = R.spielen(st, l, { typ: 'knopf', knopf: 'puls_hand' }, 100);
-  pruefe(e.ergebnis === 'falsch' && g.r.straf === R.STRAFE_S, 'Teamleitung: falscher Knopf = Strafe');
+  pruefe(e.ergebnis === 'falsch' && R.punkteSumme(g.r) === R.PUNKTE.falsch, 'Teamleitung: falscher Knopf = −20 Punkte');
   const tipp = R.handyAnsicht(st, l, 100).rt.r.tipp;
   pruefe(tipp && !('selbst' in tipp) && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort, auch bei eigener Aufgabe – ohne Hinweis „selbst“');
 }
@@ -128,6 +156,45 @@ spieleDurch(7, true);
   pruefe(R.beamerAnsicht(st, 25, new Set()).rt.gruppen[0].r.offen.length === 1, 'Beamer zeigt, wer noch bestätigen muss');
   R.lehrer(st, { typ: 'entfernen', id: andere[0] }, 30);
   pruefe(g.r.angetreten === true && g.r.seit === 30, 'nach Entfernen startet die Runde');
+}
+
+/* ---------- Punkte: Tempo-Bonus und Pausen beim Drücken ---------- */
+{
+  const st = R.neuerStand();
+  for (let i = 0; i < 4; i++) R.anmelden(st, 'pkt' + String(i).padStart(6, '0'), 'P' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  R.lehrer(st, { typ: 'runde', nr: 1 }, 0); R.lehrer(st, { typ: 'start' }, 0);
+  const g = st.rt.gruppen[0], l = g.r.leitung;
+  R.spielen(st, l, { typ: 'ichleite' }, 0);
+  for (const m of g.mitglieder) if (m !== l) R.spielen(st, m, { typ: 'verstanden' }, 0);
+  const e1 = R.spielen(st, l, { typ: 'knopf', knopf: 'ansprechen' }, 3000);
+  pruefe(e1.plus === 40 && e1.tempo === 30, 'schnell (3 s): +10 und +30');
+  let a = R.aktuellerAuftrag(st, g);
+  R.spielen(st, a.person, { typ: 'verstanden' }, 11000);
+  const e2 = R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, 11000);
+  pruefe(e2.plus === 25 && e2.tempo === 15, 'mittel (8 s): +10 und +15');
+  R.spielen(st, a.person, { typ: 'fertig', fehler: 2 }, 12000);
+  pruefe(g.r.punkte.mini === 2 * R.PUNKTE.miniFehler, 'Notruf: 2 Fehler = −20');
+  let t = 12000;
+  for (let i = 0; i < 6 && !g.r.hdm.an; i++) { a = R.aktuellerAuftrag(st, g); t += 2000; if (g.r.rollen[a.person] !== 'L') R.spielen(st, a.person, { typ: 'verstanden' }, t); R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, t); if (a.mini) R.spielen(st, a.person, { typ: 'fertig', fehler: 0 }, t); }
+  pruefe(g.r.hdm.an, 'Herzdruckmassage läuft');
+  // Angehörige zuerst erledigen
+  a = R.aktuellerAuftrag(st, g);
+  pruefe(a.ereignis === 'angehoerige', 'Angehörige kommen nach Beginn der Herzdruckmassage');
+  pruefe(R.handyAnsicht(st, l, t).rt.r.tipp.text === R.KNOEPFE.betreuen.text, 'Teamleitung soll „Angehörige betreuen“ ansagen');
+  const andere = g.mitglieder.filter((m) => m !== l && m !== g.r.hdm.person);
+  t += 2000; R.spielen(st, andere[andere.length - 1], { typ: 'verstanden' }, t);
+  pruefe(R.spielen(st, andere[andere.length - 1], { typ: 'knopf', knopf: 'betreuen' }, t).ergebnis === 'richtig', 'jede freie Person darf Angehörige betreuen');
+  const p = g.r.hdm.person;
+  t += 3000; R.spielen(st, p, { typ: 'drueck', n: 5, imZiel: 5, pauseMs: 2500, beruehrt: 0, freq: 110 }, t);
+  pruefe(g.r.punkte.pause === -4, 'Pause beim Drücken: 2,5 s = −4');
+  // Beatmen: kurze Pause erlaubt
+  a = R.aktuellerAuftrag(st, g);
+  pruefe(a.knopf === 'beatmen', 'jetzt beatmen');
+  R.spielen(st, l, { typ: 'knopf', knopf: 'beatmen' }, t);
+  R.spielen(st, p, { typ: 'drueck', n: 0, imZiel: 0, pauseMs: 3000, beruehrt: 0, freq: 0 }, t + 2000);
+  pruefe(g.r.punkte.pause === -4, 'Pause zum Beatmen kostet nichts');
+  pruefe(R.taktPunkte(g.r) === 0 || R.taktPunkte(g.r) <= 50, 'Takt-Punkte höchstens 50');
 }
 
 /* ---------- Name doppelt ---------- */

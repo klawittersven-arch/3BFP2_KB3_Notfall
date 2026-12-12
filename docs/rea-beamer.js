@@ -346,7 +346,15 @@ function rtSeite(st) {
     if (r && r.start != null) {
       const ende = r.ende || jetzt();
       kasten.appendChild(el('div', { class: 'spur' }, [el('div', { style: 'width:' + Math.round(100 * r.schritt / r.gesamt) + '%' })]));
-      kasten.appendChild(el('div', { class: 'klein', 'data-uhr': r.ende ? '' : String(r.start) }, [(r.ende ? '✅ ' : '⏱ ') + mmss(ende - r.start) + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt + (r.straf ? ' · +' + r.straf + ' s Strafe' : '')]));
+      kasten.appendChild(el('div', { class: 'klein', 'data-uhr': r.ende ? '' : String(r.start) }, [(r.ende ? '✅ ' : '⏱ ') + mmss(ende - r.start) + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt]));
+      kasten.appendChild(el('div', { class: 'punkte-gross', text: '⭐ ' + r.punkte + ' Punkte' }));
+      // Was gerade im Team passiert
+      const lage = [];
+      if (!r.ende && r.hdm && r.hdm.an) lage.push(r.hdm.haendeWeg ? '✋ Hände weg – AED analysiert' : '🫀 ' + (n[r.hdm.person] || '?') + ' drückt' + (r.hdm.freq ? ' (' + r.hdm.freq + '/min)' : ''));
+      if (!r.ende && r.aktion) lage.push('⚡ ' + (n[r.aktion.id] || '?') + ' klebt die Elektroden');
+      if (!r.ende && r.laufend) r.laufend.forEach((id) => lage.push('📞 ' + (n[id] || '?') + ' telefoniert mit der Leitstelle'));
+      if (!r.ende && r.ereignis) lage.push(r.ereignis === 'wechsel' ? '🔁 Wendung: Wechsel beim Drücken' : '👪 Wendung: Angehörige kommen');
+      lage.forEach((t) => kasten.appendChild(el('div', { class: 'klein', text: t })));
     }
     raster.appendChild(kasten);
   }
@@ -373,17 +381,17 @@ function rangSeite(st) {
   const rt = st.rt;
   buehne.appendChild(el('h1', { text: '🏆 Rea-Team – Rangliste' }));
   if (!rt) { buehne.appendChild(el('p', { text: 'Noch keine Gruppen.' })); return; }
-  buehne.appendChild(el('p', { class: 'unter', text: 'Gezählt werden fertige Runden, dann die Zeit mit Strafsekunden (10 s je falschem Knopf).' }));
+  buehne.appendChild(el('p', { class: 'unter', text: 'Punkte: jede erledigte Aufgabe +10 · schnell umgesetzt bis +30 · guter Drucktakt bis +50 · Runde geschafft +50 · falscher Knopf −20 · Fehler bei Notruf/AED −10 · Pause beim Drücken −2 pro Sekunde · Berühren während der AED-Analyse −20' }));
   const n = namen(st);
   const tab = el('table', { class: 'rang' }, [el('tr', {}, ['', 'Gruppe', 'Runde 1', 'Runde 2', 'Runde 3', 'Gesamt'].map((t) => el('th', { text: t })))]);
   rt.rangliste.forEach((z, i) => {
     const g = rt.gruppen.find((x) => x.id === z.id);
-    const zelle = (nr) => { const e = z.je[nr]; return e ? (e.fertig ? mmss(e.zeit + e.straf * 1000) : '—') + (e.straf ? ' (+' + e.straf + ' s)' : '') : '–'; };
+    const zelle = (nr) => { const e = z.je[nr]; return e ? '⭐ ' + (e.punkte || 0) + (e.fertig ? '' : ' (nicht fertig)') : '–'; };
     tab.appendChild(el('tr', {}, [
       el('td', { text: PLATZ[i] || '' }),
       el('td', {}, [el('b', { style: 'color:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) + ' ' }), el('span', { class: 'klein', text: g.mitglieder.map((m) => n[m] || '?').join(', ') })]),
       el('td', { text: zelle(1) }), el('td', { text: zelle(2) }), el('td', { text: zelle(3) }),
-      el('td', { text: z.runden ? mmss(z.summe) + ' (' + z.runden + (z.runden === 1 ? ' Runde)' : ' Runden)') : '–' }),
+      el('td', {}, [el('b', { text: '⭐ ' + z.punkte })]),
     ]));
   });
   buehne.appendChild(tab);

@@ -43,6 +43,7 @@ import * as R from './rea-spiel.js';
 const RAUM = '0000', SCHLUESSEL = 'TEST'.repeat(8);
 let st = R.neuerStand();
 const verbunden = new Map();   // Fenster → { lehrer, id }
+window.reaTest = { stand: () => st, R };   // für Prüfungen im Browser
 for (const k of Object.keys(localStorage)) if (k.startsWith('kb3rea-t') || k.startsWith('kb3rea-beamer-t')) localStorage.removeItem(k);
 
 function senden(fenster, m) { fenster.postMessage(Object.assign({ kanal: 'rea' }, m), '*'); }
@@ -74,7 +75,7 @@ function antwort(weg, k) {
     return { status: 200, d: Object.assign(R.handyAnsicht(st, e.geraeteId, jetzt), { geraeteId: e.geraeteId }) };
   }
   if (weg === '/melden') return { status: 200, d: { ok: R.melden(st, k.geraeteId, k, jetzt) } };
-  if (weg === '/spiel') return { status: 200, d: R.spielen(st, k.geraeteId, { typ: k.typ, knopf: k.knopf }, jetzt) };
+  if (weg === '/spiel') return { status: 200, d: R.spielen(st, k.geraeteId, R.aktionAusDaten(k), jetzt) };
   if (weg === '/lehrer') {
     if (k.typ === 'neu') st = R.neuerStand();
     const ok = k.typ === 'neu' || R.lehrer(st, k, jetzt);
@@ -107,13 +108,20 @@ setInterval(() => {
       else if (r.ichLeite) for (const m of Object.keys(r.rollen)) if (r.rollen[m] !== 'L' && !istSie(m) && !r.bestaetigt[m]) { R.spielen(st, m, { typ: 'verstanden' }, jetzt); geaendert = true; }
       continue;
     }
-    const mitH = Object.values(r.rollen).includes('H');
-    const sch = R.RUNDEN[r.nr - 1].schritte.filter((s) => !s.nurMitH || mitH)[r.schritt];
-    if (!sch) continue;
-    const wer = R.personFuerRolle(r.rollen, sch.rolle);
-    if (!wer || st.personen[wer].name === 'Sie' || jetzt - r.seit < 3500) continue;
+    const bot = (id) => id && st.personen[id] && st.personen[id].name !== 'Sie';
+    // Mini-Aufgaben der Bots: AED nach 4 s, Notruf nach 8 s fertig
+    if (r.aktion && bot(r.aktion.id) && jetzt - r.aktion.seit > 4000) { R.spielen(st, r.aktion.id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+    for (const id of Object.keys(r.laufend)) if (bot(id) && jetzt - r.laufend[id].seit > 8000) { R.spielen(st, id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+    // Bot drückt: alle 3 s ein Bericht (gut im Takt)
+    if (r.hdm.an && bot(r.hdm.person) && jetzt - (r.hdm.letzter || 0) >= 3000) { const e = R.spielen(st, r.hdm.person, { typ: 'drueck', n: r.hdm.haendeWeg ? 0 : 5, imZiel: r.hdm.haendeWeg ? 0 : 5, pauseMs: 0, beruehrt: 0, freq: 110 }, jetzt); if (e.geaendert) geaendert = true; }
+    const auf = R.aktuellerAuftrag(st, g);
+    if (!auf) continue;
+    let wer = auf.person;
+    if (auf.art === 'ereignis') wer = g.mitglieder.find((m) => bot(m) && r.rollen[m] !== 'L' && m !== r.hdm.person && !r.laufend[m]);
+    const seit = r.ereignis ? r.ereignis.seit : r.seit;
+    if (!bot(wer) || jetzt - seit < 3500) continue;
     R.spielen(st, wer, { typ: 'verstanden' }, jetzt);
-    R.spielen(st, wer, { typ: 'knopf', knopf: sch.knopf }, jetzt);
+    R.spielen(st, wer, { typ: 'knopf', knopf: auf.knopf }, jetzt);
     geaendert = true;
   }
   if (geaendert) verteilen();

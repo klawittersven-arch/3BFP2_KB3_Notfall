@@ -116,12 +116,20 @@ am Beamer weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3
 Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·
 Jacke (2 Minuten, Takt nur in den ersten und letzten 30 s) · Rea-Team · Rangliste · AB 3.
 Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
-(🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Zeit + Strafsekunden.
+(🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
 
-Rea-Team: Gruppen zu viert (3–5) werden zufällig ausgelost; jede Runde eine neue Teamleitung (Tipp nach 15 s).
-Alle anderen tippen erst „Verstanden“ (15 s offen), dann den richtigen Knopf; falscher Knopf = +10 s.
+Rea-Team: Teams zu viert (3–5) werden zufällig ausgelost („Team Frosch 🐸“); jede Runde eine neue Teamleitung.
+Start: Teamleitung tippt „Ich leite!“, alle anderen „Verstanden!“. Die Teamleitung sieht sofort, was sie ansagen soll –
+aber nicht, wer zuständig ist (auch nicht, ob sie es selbst ist). Alle anderen tippen erst „Verstanden“ (15 s offen), dann den Knopf.
+Aufgaben am Handy: 📞 Notruf = 112 tippen + Gespräch mit der Leitstelle (5 W, Pflegias Bd. 2 S. 822; das Team macht parallel weiter) ·
+⚡ AED = 2 Elektroden an die richtigen Stellen (anterior-apikal, S. 814; das Team wartet) · 🫀 Drücken = wirklich im Takt tippen und laut zählen;
+während der AED-Analyse „Hände weg“ (Tippen kostet Punkte), beim Beatmen 6 s Pause erlaubt.
+Wendungen: Angehörige kommen nach Beginn der Herzdruckmassage (eine freie Person betreut sie, S. 818) · Wechsel beim Drücken nach 40 s
+(im Spiel verkürzt, in echt alle 2 Minuten; eine freie Person übernimmt).
+Punkte: Aufgabe +10, schnell (≤ 5 s ab Ansage) +30 bzw. ≤ 10 s +15, guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,
+Fehler bei Notruf/AED −10, Pause beim Drücken −2/s, Berühren während der Analyse −20.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
-Runde 3 Frau Lutz im Bad (Schock, Wechsel bei der Herzdruckmassage).
+Runde 3 Frau Lutz im Bad (Schock).
 
 Dateien: `docs/rea-*.js` (Handy, Beamer, Inhalte, Spiellogik, Verbindung, AB 3), `worker/src/rea.js` (Durable Object „ReaRaum“,
 Wege `/api/r/…`), Test: `node tests/rea.test.mjs`. Die Spiellogik `docs/rea-spiel.js` benutzen Worker und Testseite gemeinsam.
