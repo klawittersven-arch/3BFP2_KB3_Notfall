@@ -75,7 +75,8 @@ function antwort(weg, k) {
   if (weg === '/melden') return { status: 200, d: { ok: R.melden(st, k.geraeteId, k, jetzt) } };
   if (weg === '/spiel') return { status: 200, d: R.spielen(st, k.geraeteId, { typ: k.typ, knopf: k.knopf }, jetzt) };
   if (weg === '/lehrer') {
-    const ok = R.lehrer(st, k, jetzt);
+    if (k.typ === 'neu') st = R.neuerStand();
+    const ok = k.typ === 'neu' || R.lehrer(st, k, jetzt);
     if (k.typ === 'runde') sieAlsLeitung();
     return { status: ok ? 200 : 400, d: ok ? R.beamerAnsicht(st, jetzt, new Set(Object.keys(st.personen))) : { ok: false, grund: 'ungueltig' } };
   }

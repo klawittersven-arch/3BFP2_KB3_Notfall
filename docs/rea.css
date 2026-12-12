@@ -54,3 +54,7 @@
 .teamchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .teamchip{border-radius:999px;padding:4px 10px;font-size:15px;font-weight:600;color:#fff;background:#5D6D7E}
 .teamchip.D{background:#C0392B}.teamchip.N{background:#2E8B57}.teamchip.A{background:#B9770E}.teamchip.NA{background:#6C3483}.teamchip.H{background:#5D6D7E}
+/* Klassenwahl (statt Raumcode) */
+.zweiknopf button.klasse{margin:0;border:2px solid #9FB6CC}
+.zweiknopf button.klasse.gewaehlt{background:#1F4E78;color:#fff;border-color:#1F4E78}
+.leiste .nichtich{background:transparent;border:1px solid rgba(255,255,255,.6);color:#fff;font-size:13px;padding:4px 8px;border-radius:8px;width:auto;margin:0}

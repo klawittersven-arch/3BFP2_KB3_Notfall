@@ -10,6 +10,14 @@
 export const VERSION = 1;
 export const MAX_PERSONEN = 60;
 
+/* Feste Klassenräume statt Raumcode: Die SuS wählen ihre Klasse, die Lehrkraft öffnet die Beamer-Seite der Klasse.
+ * Der Raum entsteht von selbst und wird gelöscht, wenn er 4 Stunden nicht benutzt wurde.
+ * Lehrkraft-Funktionen ohne Kennwort (Svens Wunsch) – der Schlüssel steht deshalb offen hier. */
+export const KLASSEN = [{ raum: 'k1', name: '3BFP2/1' }, { raum: 'k2', name: '3BFP2/2' }];
+export const KLASSEN_SCHLUESSEL = 'KlassenraumOhneKennwortKB3Rea2026';
+export const KLASSEN_DAUER_MS = 4 * 3600000;
+export function klasseName(raum) { const k = KLASSEN.find((x) => x.raum === raum); return k ? k.name : ''; }
+
 /* ===================== Rea-Team: Knöpfe und Runden ===================== */
 
 // Rollen: L = Teamleitung, D = Drücken, N = Notruf, A = AED/Koffer, H = Helfer (nur bei 5 Personen).

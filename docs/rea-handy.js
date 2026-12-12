@@ -1,8 +1,10 @@
 /* KB III · Reanimation – Handy der Schülerinnen und Schüler.
- * Folgt dem Beamer: Anmeldung → Christins Tag → Takt-Trainer (Runde 1 und 2) → (Jacke) → Rea-Team → AB 3.
- * Mit ?teil=o2 (QR-Code auf AB 3) startet direkt „Für die Schnellen“ (Sauerstoff). */
+ * Ohne Raumcode: Die SuS wählen einmal ihre Klasse und geben den Vornamen ein (das Handy merkt es sich).
+ * QR-Codes auf den AB: ?teil=tag (AB 1, Christins Tag), ?teil=rt (AB 2, Rea-Team), ?teil=o2 (AB 3, Sauerstoff).
+ * Solange die Beamer-Seite auf „Start“ steht, gilt der Teil aus dem QR-Code; schaltet die Lehrkraft am Beamer
+ * weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3 (?teil=o2) bleibt immer bei Sauerstoff. */
 import { TAG, TAKT } from './rea-inhalte.js';
-import { ROLLEN, RUNDEN } from './rea-spiel.js';
+import { ROLLEN, RUNDEN, KLASSEN, klasseName } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 import { o2Zeigen } from './rea-o2.js';
 
@@ -12,7 +14,9 @@ const PARAM = new URLSearchParams(location.search);
 const SPEICHER = 'kb3rea' + (T.test ? '-t' + T.kennung : '');
 const app = document.getElementById('app');
 const leiste = document.getElementById('leiste');
-const s = { raum: '', geraeteId: '', name: '', stand: null, verb: null, verbunden: true, modul: null, tag: null, takt: {}, letzterStand: '' };
+const PERSON = SPEICHER + '-person';
+const TEIL = ['tag', 'rt', 'o2'].includes(PARAM.get('teil')) ? PARAM.get('teil') : '';
+const s = { raum: '', geraeteId: '', name: '', anmeldend: false, stand: null, verb: null, verbunden: true, modul: null, tag: null, takt: {}, letzterStand: '' };
 let uhrTimer = null;
 
 /* ---------- Hilfen ---------- */
@@ -36,36 +40,50 @@ export function lesezeit(text) { return Math.min(8000, 1000 + 150 * woerter(text
 function jetzt() { return s.verb ? s.verb.jetzt() : Date.now(); }
 function mmss(ms) { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), sek = Math.floor(ms / 1000) % 60; return m + ':' + (sek < 10 ? '0' : '') + sek; }
 function speichern() {
-  try { localStorage.setItem(SPEICHER, JSON.stringify({ raum: s.raum, geraeteId: s.geraeteId, name: s.name, um: Date.now(), tag: s.tag, takt: s.takt })); } catch (e) { /* privat */ }
+  try {
+    if (!T.test) localStorage.setItem(PERSON, JSON.stringify({ klasse: s.raum, name: s.name, geraeteId: s.geraeteId }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ raum: s.raum, geraeteId: s.geraeteId, name: s.name, um: Date.now(), tag: s.tag, takt: s.takt }));
+  } catch (e) { /* privat */ }
 }
 function laden() {
   try {
     const d = JSON.parse(localStorage.getItem(SPEICHER) || 'null');
-    if (!d || Date.now() - d.um > C.RAUMCODE_GUELTIG_STUNDEN * 3600000) return null;
+    if (!d || Date.now() - d.um > 12 * 3600000) return null;   // Fortschritt gilt 12 Stunden
     return d;
   } catch (e) { return null; }
+}
+function person() {
+  try { const p = JSON.parse(localStorage.getItem(PERSON) || 'null'); return p && p.name && KLASSEN.some((k) => k.raum === p.klasse) ? p : null; } catch (e) { return null; }
 }
 export function melden(daten) { if (!s.raum) return Promise.resolve(); return T.senden('/melden', Object.assign({ raum: s.raum, geraeteId: s.geraeteId }, daten)).catch(() => {}); }
 function vibrieren(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* egal */ } }
 
-/* ---------- Anmeldung ---------- */
+/* ---------- Anmeldung (Klasse + Vorname, kein Raumcode) ---------- */
 function anmeldung(fehler) {
   leiste.hidden = true;
-  const urlRaum = PARAM.get('raum') || '';
-  const raumFeld = el('input', { id: 'raum', inputmode: 'numeric', maxlength: '4', placeholder: '4 Ziffern', value: urlRaum, autocomplete: 'off' });
-  const vor = el('input', { id: 'vor', maxlength: '16', placeholder: 'z. B. Lea', autocomplete: 'given-name' });
-  const nach = el('input', { id: 'nach', maxlength: '1', placeholder: 'z. B. M', autocomplete: 'off', style: 'width:4.5em;text-transform:uppercase' });
+  if (s.verb) { s.verb.stopp(); s.verb = null; }
+  const p = person();
+  const urlKlasse = KLASSEN.some((k) => k.raum === PARAM.get('klasse')) ? PARAM.get('klasse') : '';
+  let klasse = T.test ? (PARAM.get('raum') || '0000') : (urlKlasse || (p && p.klasse) || '');
+  const teile = String((p && p.name) || '').match(/^(.*?)(?: ([A-ZÄÖÜ])\.)?$/) || [];
+  const vor = el('input', { id: 'vor', maxlength: '16', placeholder: 'z. B. Lea', autocomplete: 'given-name', value: teile[1] || '' });
+  const nach = el('input', { id: 'nach', maxlength: '1', placeholder: 'z. B. M', autocomplete: 'off', style: 'width:4.5em;text-transform:uppercase', value: teile[2] || '' });
   const info = el('p', { class: 'fehler', text: fehler || '' });
+  const kn = KLASSEN.map((k) => el('button', { class: 'zweit klasse' + (k.raum === klasse ? ' gewaehlt' : ''), 'data-raum': k.raum, text: k.name, onclick: () => {
+    klasse = k.raum;
+    kn.forEach((b) => b.classList.toggle('gewaehlt', b.getAttribute('data-raum') === klasse));
+  } }));
   const knopf = el('button', { class: 'gross', text: 'Mitmachen', onclick: () => {
-    const raum = raumFeld.value.trim(), v = vor.value.trim().replace(/\s+/g, ' '), n = nach.value.trim().toUpperCase();
-    if (!/^\d{4}$/.test(raum)) { info.textContent = 'Bitte den vierstelligen Raumcode vom Beamer eingeben.'; return; }
+    const v = vor.value.trim().replace(/\s+/g, ' '), n = nach.value.trim().toUpperCase();
+    if (!klasse) { info.textContent = 'Bitte zuerst Ihre Klasse antippen.'; return; }
     if (!/^[A-Za-zÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž -]{2,16}$/.test(v)) { info.textContent = 'Bitte Ihren Vornamen eingeben (nur Buchstaben).'; return; }
     if (n && !/^[A-Za-zÄÖÜ]$/.test(n)) { info.textContent = 'Beim Nachnamen bitte nur den Anfangsbuchstaben eingeben.'; return; }
     const name = v + (n ? ' ' + n + '.' : '');
     const klein = name.toLowerCase().replace(/[^a-zäöüß]/g, '').replace(/4/g, 'a');
     if (C.SPERRWOERTER.some((w) => klein.indexOf(w) >= 0)) { info.textContent = 'Bitte Ihren echten Vornamen eingeben.'; return; }
     knopf.disabled = true; info.textContent = 'Einen Moment …';
-    s.raum = raum; s.name = name; s.geraeteId = s.geraeteId || zufallsId();
+    if (s.raum && s.raum !== klasse) { s.tag = null; s.takt = {}; }
+    s.raum = klasse; s.name = name; s.geraeteId = s.geraeteId || zufallsId();
     anmelden(false);
     function anmelden(bestaetigt) {
       const k = { raum: s.raum, geraeteId: s.geraeteId, name };
@@ -74,7 +92,7 @@ function anmeldung(fehler) {
         if (x.status === 409 && x.d && x.d.grund === 'name') {
           knopf.disabled = false; info.textContent = '';
           const frage = el('div', { class: 'namensfrage' }, [
-            el('p', { text: 'Den Namen „' + (x.d.vorhanden || name) + '“ gibt es hier schon. Sind Sie das – zum Beispiel auf einem anderen Handy oder in einem anderen Browser?' }),
+            el('p', { text: 'Den Namen „' + (x.d.vorhanden || name) + '“ gibt es in Ihrer Klasse schon. Sind Sie das – zum Beispiel auf einem anderen Handy oder in einem anderen Browser?' }),
             el('button', { class: 'gross', text: 'Ja, das bin ich', onclick: () => { frage.remove(); knopf.disabled = true; info.textContent = 'Einen Moment …'; anmelden(true); } }),
             el('button', { class: 'zweit', text: 'Nein, ich bin jemand anderes', onclick: () => { frage.remove(); nach.focus(); info.textContent = 'Dann ergänzen Sie bitte den Anfangsbuchstaben Ihres Nachnamens.'; } }),
           ]);
@@ -85,25 +103,49 @@ function anmeldung(fehler) {
         if (x.status === 200 && x.d && x.d.ok) {
           if (typeof x.d.geraeteId === 'string' && /^[a-z0-9]{8,40}$/.test(x.d.geraeteId)) s.geraeteId = x.d.geraeteId;
           if (x.d.ich && x.d.ich.name) s.name = x.d.ich.name;
-          speichern(); verbinden(); s.stand = x.d; zeigen(true);
+          speichern(); verbinden(); s.stand = x.d; zeigen(true); fortschrittNachmelden();
         } else {
           knopf.disabled = false;
-          info.textContent = x.status === 404 ? 'Diesen Raum gibt es nicht (mehr). Bitte den Code am Beamer prüfen.' : x.status === 410 ? 'Sie wurden von der Lehrkraft entfernt.' : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+          info.textContent = x.status === 410 ? 'Sie wurden von der Lehrkraft entfernt.' : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
         }
       }).catch(() => { knopf.disabled = false; info.textContent = 'Keine Verbindung. Bitte WLAN prüfen und noch einmal tippen.'; });
     }
   } });
   app.innerHTML = '';
   app.appendChild(el('section', { class: 'karte' }, [
-    el('h1', { text: PARAM.get('teil') === 'o2' ? 'Sauerstoff – Für die Schnellen' : 'Reanimation' }),
+    el('h1', { text: TEIL === 'o2' ? 'Sauerstoff – Für die Schnellen' : TEIL === 'tag' ? 'Christins Tag' : TEIL === 'rt' ? 'Rea-Team' : 'Reanimation' }),
     el('p', { text: 'KB III · Notfallsituationen' }),
-    urlRaum ? null : el('label', { for: 'raum', text: 'Raumcode (steht am Beamer)' }), urlRaum ? null : raumFeld,
+    T.test ? null : el('p', { class: 'label', style: 'font-weight:700;margin:14px 0 6px', text: 'Ihre Klasse' }),
+    T.test ? null : el('div', { class: 'zweiknopf' }, kn),
     el('label', { for: 'vor', text: 'Ihr Vorname' }), vor,
-    el('label', { for: 'nach', text: 'Anfangsbuchstabe Ihres Nachnamens' }), nach,
+    el('label', { for: 'nach', text: 'Anfangsbuchstabe Ihres Nachnamens (nur nötig, wenn es Ihren Vornamen in der Klasse zweimal gibt)' }), nach,
     knopf, info,
   ]));
   // Testseite: automatisch anmelden
-  if (T.test && PARAM.get('name')) { raumFeld.value = PARAM.get('raum') || '0000'; vor.value = PARAM.get('name'); knopf.click(); }
+  if (T.test && PARAM.get('name')) { vor.value = PARAM.get('name'); knopf.click(); }
+}
+
+/* Gemerkte Person: still neu anmelden (z. B. neuer Tag oder „Neu beginnen“ am Beamer) */
+function autoAnmelden() {
+  if (s.anmeldend || !s.name) return;
+  s.anmeldend = true;
+  T.senden('/anmelden', { raum: s.raum, geraeteId: s.geraeteId, name: s.name }).then((x) => {
+    s.anmeldend = false;
+    if (x.status === 200 && x.d && x.d.ok) {
+      if (typeof x.d.geraeteId === 'string' && /^[a-z0-9]{8,40}$/.test(x.d.geraeteId)) s.geraeteId = x.d.geraeteId;
+      if (x.d.ich && x.d.ich.name) s.name = x.d.ich.name;
+      speichern(); s.stand = x.d; zeigen(false); fortschrittNachmelden();
+      if (s.verb) s.verb.neu();
+    } else if (x.status === 409) {
+      anmeldung('Den Namen „' + s.name + '“ gibt es in Ihrer Klasse schon. Tippen Sie auf „Mitmachen“.');
+    } else if (x.status === 410) {
+      anmeldung('Sie wurden von der Lehrkraft entfernt.');
+    }
+  }).catch(() => { s.anmeldend = false; });
+}
+/* Nach neuer Anmeldung den Stand vom Handy wieder an den Beamer schicken */
+function fortschrittNachmelden() {
+  if (s.tag && (s.tag.i > 0 || s.tag.fertig)) tagMelden(s.tag.fertig ? 'fertig' : 'arbeitet');
 }
 
 function verbinden() {
@@ -113,14 +155,15 @@ function verbinden() {
     onStand: (st) => {
       const k = JSON.stringify(Object.assign({}, st, { jetzt: 0 }));
       s.stand = st;
-      if (!st.ich) T.senden('/anmelden', { raum: s.raum, geraeteId: s.geraeteId, name: s.name });
+      if (!st.ich) autoAnmelden();
       if (k !== s.letzterStand) { s.letzterStand = k; zeigen(false); }
     },
     onStatus: (v) => { s.verbunden = v; leisteZeigen(); },
     onFehler: (g) => {
-      try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ }
-      s.tag = null; s.takt = {};
-      anmeldung(g === 'entfernt' ? 'Sie wurden von der Lehrkraft entfernt.' : 'Die Stunde ist beendet oder der Raum ist abgelaufen. Scannen Sie den QR-Code am Beamer neu.');
+      if (g === 'entfernt') { anmeldung('Sie wurden von der Lehrkraft entfernt.'); return; }
+      // Klassenraum war abgelaufen: Er entsteht beim nächsten Verbinden neu – still neu verbinden und anmelden
+      if (s.verb) { s.verb.stopp(); s.verb = null; }
+      setTimeout(() => { if (!s.verb && s.name) verbinden(); }, 1500);
     },
   });
 }
@@ -128,7 +171,8 @@ function verbinden() {
 function leisteZeigen() {
   leiste.hidden = false;
   leiste.innerHTML = '';
-  leiste.appendChild(el('span', { class: 'wer', text: s.name }));
+  leiste.appendChild(el('span', { class: 'wer', text: s.name + (klasseName(s.raum) ? ' · ' + klasseName(s.raum) : '') }));
+  if (!T.test) leiste.appendChild(el('button', { class: 'nichtich', text: 'Nicht Sie?', onclick: () => { anmeldung('Bitte Klasse und Vornamen eingeben.'); } }));
   const rt = s.stand && s.stand.rt;
   if (rt && rt.gruppe) leiste.appendChild(el('span', { class: 'chip', style: 'background:' + rt.gruppe.farbe, text: 'Gruppe ' + rt.gruppe.id }));
   leiste.appendChild(el('span', { class: 'punkt ' + (s.verbunden ? 'an' : 'aus'), title: s.verbunden ? 'verbunden' : 'Verbindung unterbrochen' }));
@@ -139,7 +183,8 @@ function zeigen(neu) {
   leisteZeigen();
   const st = s.stand || {};
   let modul = st.phase || 'start';
-  if (PARAM.get('teil') === 'o2') modul = 'o2';
+  if (modul === 'start' && TEIL) modul = TEIL;   // QR-Code vom AB: Übung startet sofort
+  if (TEIL === 'o2') modul = 'o2';
   if (modul === 'takt1' || modul === 'takt2') modul = 'takt' + (modul === 'takt1' ? 1 : 2);
   if (modul === 'rtergebnis') modul = 'rt';
   const wechsel = modul !== s.modul;
@@ -524,11 +569,15 @@ function rtZeigen() {
 
 /* ---------- Start ---------- */
 const alt = laden();
-if (alt && (!PARAM.get('raum') || PARAM.get('raum') === alt.raum)) {
-  Object.assign(s, { raum: alt.raum, geraeteId: alt.geraeteId, name: alt.name, tag: alt.tag || null, takt: alt.takt || {} });
+const p0 = person();
+const urlK = PARAM.get('klasse');
+if (!T.test && p0 && (!urlK || urlK === p0.klasse)) {
+  Object.assign(s, { raum: p0.klasse, geraeteId: p0.geraeteId || zufallsId(), name: p0.name });
+  if (alt && alt.raum === p0.klasse) Object.assign(s, { tag: alt.tag || null, takt: alt.takt || {} });
   verbinden();
   app.innerHTML = '<p class="hinweis">Verbinde …</p>';
 } else {
-  if (alt && alt.geraeteId) s.geraeteId = alt.geraeteId;
+  if (p0 && p0.geraeteId) s.geraeteId = p0.geraeteId;
+  else if (alt && alt.geraeteId) s.geraeteId = alt.geraeteId;
   anmeldung('');
 }

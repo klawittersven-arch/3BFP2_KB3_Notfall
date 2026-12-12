@@ -98,9 +98,17 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 
 | Adresse | wofür |
 |---|---|
-| https://kb3-notfall.klawittersven.workers.dev/rea-beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“, Reiter unten |
-| https://kb3-notfall.klawittersven.workers.dev/rea.html | Handy (QR-Code am Beamer bzw. auf AB 1; Raumcode eingeben) |
-| …/rea.html?teil=o2 | Handy, AB 3 „Für die Schnellen“ (Sauerstoff) |
+| https://kb3-notfall.klawittersven.workers.dev/rea-beamer.html | **Beamer** (Laptop) – Klasse wählen, Reiter unten |
+| …/rea-beamer.html?klasse=k1 bzw. ?klasse=k2 | Beamer direkt für 3BFP2/1 bzw. 3BFP2/2 |
+| …/rea.html?teil=tag | Handy, QR-Code auf AB 1 (Christins Tag startet sofort) |
+| …/rea.html?teil=rt | Handy, QR-Code auf AB 2 (Rea-Team) |
+| …/rea.html?teil=o2 | Handy, QR-Code auf AB 3 „Für die Schnellen“ (Sauerstoff) |
+
+**Kein Raumcode (seit 12.12.2026):** Wie bei den anderen Apps wählen die SuS einmal ihre Klasse und geben den Vornamen ein;
+das Handy merkt sich beides. Jede Klasse hat einen festen Raum (`k1`, `k2`), der von selbst entsteht und nach 4 Stunden ohne
+Nutzung gelöscht wird. Am Beamer: ☰ → „Neu beginnen“ löscht alle Namen und Ergebnisse (z. B. nach einem Test), „Andere Klasse“
+wechselt die Klasse. Solange der Beamer auf „Start“ steht, startet auf dem Handy der Teil aus dem QR-Code; schaltet die Lehrkraft
+am Beamer weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3 bleibt immer bei Sauerstoff.
 | …/rea-test.html | **Testseite**: Beamer + 4 Handys in einem Fenster, ohne Server. „Sie“ sind Teamleitung, Tom, Elif und Jonas spielen im Rea-Team automatisch. |
 
 Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·

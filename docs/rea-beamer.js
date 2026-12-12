@@ -1,4 +1,5 @@
 /* KB III · Reanimation – Beamer (Laptop der Lehrkraft).
+ * Kein Raumcode: Die Lehrkraft wählt die Klasse (oder öffnet rea-beamer.html?klasse=k1 bzw. k2).
  * Reiter unten: Start · Christins Tag · Takt 1 · Takt 2 · Takt-Ergebnis · Jacke · Rea-Team · Rangliste · AB 3.
  * Lehrkraft-Funktionen ohne PIN (der Beamer-Link geht nicht an die SuS). */
 import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
@@ -6,7 +7,7 @@ import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
 // Lesbare Namen für „Häufige Fehler“ bei AB 3
 const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
 for (const f of O2.flow.faelle) O2_NAMEN[f.id] = 'Flowmeter: ' + f.patient + (f.loesung === 'arzt' ? ' (Ärztin informieren)' : '');
-import { RUNDEN, ROLLEN, KNOEPFE } from './rea-spiel.js';
+import { RUNDEN, ROLLEN, KNOEPFE, KLASSEN, KLASSEN_SCHLUESSEL, klasseName } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 
 const C = window.CONFIG;
@@ -35,8 +36,9 @@ function mmss(ms) { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = 
 function jetzt() { return b.verb ? b.verb.jetzt() : Date.now(); }
 function handyUrl(teil) {
   const basis = T.test ? location.href.replace(/rea-beamer\.html.*$/, 'rea.html') : C.HANDY_URL.replace(/[^/]*$/, 'rea.html');
-  return basis + '?raum=' + b.raum + (teil ? '&teil=' + teil : '');
+  return basis + (T.test ? '?raum=' + b.raum : '?klasse=' + b.raum) + (teil ? '&teil=' + teil : '');
 }
+function raumName() { return klasseName(b.raum) || 'Raum ' + b.raum; }
 function lehrer(daten) {
   return T.senden('/lehrer', Object.assign({ raum: b.raum, schluessel: b.schluessel }, daten)).then((x) => {
     if (x.d && x.d.ok && x.d.typ === 'beamer') { b.stand = x.d; zeichnen(); }
@@ -68,29 +70,34 @@ function tonStart(bpm) {
 }
 function tonStopp() { ton.an = false; clearInterval(ton.timer); }
 
-/* ---------- Raum ---------- */
+/* ---------- Klasse wählen (kein Raumcode) ---------- */
 function start() {
   let alt = null;
   try { alt = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch (e) { /* egal */ }
   buehne.innerHTML = '';
-  const box = el('div', { class: 'start' }, [
+  reiter.innerHTML = '';
+  if (T.test) { neuerRaum(); return; }
+  const url = new URLSearchParams(location.search).get('klasse');
+  if (KLASSEN.some((k) => k.raum === url)) { klasseOeffnen(url); return; }
+  buehne.appendChild(el('div', { class: 'start' }, [
     el('h1', { text: 'Reanimation – Beamer' }),
     el('p', { class: 'unter', text: 'KB III · Notfallsituationen · Christins Tag, Takt-Trainer, Jacke, Rea-Team, Sauerstoff' }),
-    el('button', { class: 'gross', text: 'Neuen Raum starten', onclick: neuerRaum }),
-    alt && Date.now() - alt.um < 6 * 3600000 ? el('div', { class: 'woche7' }, [el('p', { text: 'Raum ' + alt.raum + ' von vorhin läuft noch.' }), el('button', { class: 'an', text: 'Weiter mit Raum ' + alt.raum, onclick: () => { b.raum = alt.raum; b.schluessel = alt.schluessel; verbinden(); } })]) : null,
-    T.test ? el('p', { class: 'testhinweis', text: 'Testseite – alles läuft nur in diesem Browser.' }) : null,
-  ]);
-  buehne.appendChild(box);
-  reiter.innerHTML = '';
-  if (T.test) neuerRaum();
+    el('p', { style: 'font-size:20px;margin:24px 0 8px', text: 'Welche Klasse?' }),
+    el('div', { style: 'display:flex;gap:16px;justify-content:center' }, KLASSEN.map((k) => el('button', { class: 'gross' + (alt && alt.raum === k.raum ? ' an' : ''), text: k.name, onclick: () => klasseOeffnen(k.raum) }))),
+    el('p', { class: 'unter', style: 'margin-top:18px', text: 'Kein Raumcode nötig: Die SuS wählen am Handy ihre Klasse und geben den Vornamen ein.' }),
+  ]));
 }
-function neuerRaum() {
+function klasseOeffnen(raum) {
+  b.raum = raum; b.schluessel = KLASSEN_SCHLUESSEL;
+  try { localStorage.setItem(SPEICHER, JSON.stringify({ raum, um: Date.now() })); } catch (e) { /* egal */ }
+  verbinden();
+}
+function neuerRaum() {   // nur Testseite
   T.senden('/raum', {}).then((x) => {
-    if (!x.d || !x.d.ok) { buehne.appendChild(el('p', { class: 'meldung', text: 'Der Raum konnte nicht angelegt werden. Ist das WLAN an?' })); return; }
+    if (!x.d || !x.d.ok) return;
     b.raum = x.d.raum; b.schluessel = x.d.schluessel;
-    try { localStorage.setItem(SPEICHER, JSON.stringify({ raum: b.raum, schluessel: b.schluessel, um: Date.now() })); } catch (e) { /* egal */ }
     verbinden();
-  }).catch(() => buehne.appendChild(el('p', { class: 'meldung', text: 'Keine Verbindung zum Server.' })));
+  });
 }
 function verbinden() {
   if (b.verb) b.verb.stopp();
@@ -98,7 +105,8 @@ function verbinden() {
     raum: b.raum, schluessel: b.schluessel,
     onStand: (st) => { b.stand = st; zeichnen(); },
     onStatus: (v) => { b.verbunden = v; reiterZeichnen(); },
-    onFehler: () => { try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } b.stand = null; start(); },
+    // Klassenraum abgelaufen: entsteht beim Verbinden neu
+    onFehler: () => { if (b.verb) { b.verb.stopp(); b.verb = null; } setTimeout(() => { if (!b.verb && b.raum) verbinden(); }, 1500); },
   });
 }
 
@@ -111,7 +119,7 @@ function reiterZeichnen() {
   reiter.innerHTML = '';
   const ph = b.stand ? b.stand.phase : '';
   for (const [k, t] of REITER) reiter.appendChild(el('button', { class: ph === k ? 'an' : '', text: t, onclick: () => phase(k) }));
-  reiter.appendChild(el('span', { class: 'raum', text: (b.verbunden ? '🟢' : '🔴') + ' Raum ' + b.raum }));
+  reiter.appendChild(el('span', { class: 'raum', text: (b.verbunden ? '🟢' : '🔴') + ' ' + raumName() }));
   reiter.appendChild(el('button', { text: '☰', onclick: menueZeigen }));
 }
 function phase(k) {
@@ -124,7 +132,12 @@ function menueZeigen() {
   menue.innerHTML = '';
   menue.appendChild(el('button', { text: '⛶ Vollbild', onclick: () => { menue.hidden = true; if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }));
   menue.appendChild(el('button', { text: '🔗 QR-Code groß', onclick: () => { menue.hidden = true; qrGross(); } }));
-  menue.appendChild(el('button', { text: '🆕 Neuer Raum', onclick: () => { menue.hidden = true; try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } if (b.verb) b.verb.stopp(); b.stand = null; start(); } }));
+  const neu = el('button', { text: '🔄 Neu beginnen (alle Namen löschen)', onclick: () => {
+    if (!neu.dataset.sicher) { neu.dataset.sicher = '1'; neu.textContent = '⚠️ Wirklich alle Namen und Ergebnisse löschen? Nochmal tippen'; return; }
+    menue.hidden = true; tonStopp(); jackeStopp(); lehrer({ typ: 'neu' });
+  } });
+  menue.appendChild(neu);
+  menue.appendChild(el('button', { text: '🏫 Andere Klasse', onclick: () => { menue.hidden = true; tonStopp(); jackeStopp(); if (b.verb) b.verb.stopp(); b.verb = null; b.stand = null; b.raum = ''; history.replaceState(null, '', location.pathname); start(); } }));
   menue.appendChild(el('button', { text: '✕ Schließen', onclick: () => { menue.hidden = true; } }));
 }
 function qr(groesse, teil) {
@@ -133,10 +146,10 @@ function qr(groesse, teil) {
   new QRCode(d, { text: handyUrl(teil), width: groesse, height: groesse, correctLevel: QRCode.CorrectLevel.M });
   return d;
 }
-function qrKlein(teil) { return el('div', { class: 'qr-klein' }, [qr(150, teil), el('div', { class: 'code', text: b.raum })]); }
+function qrKlein(teil) { return el('div', { class: 'qr-klein' }, [qr(150, teil), el('div', { class: 'code', text: raumName() })]); }
 function qrGross() {
   buehne.innerHTML = '';
-  buehne.appendChild(el('div', { class: 'mitte' }, [qr(420), el('div', { class: 'code', text: 'Raumcode ' + b.raum }), el('p', { class: 'url', text: handyUrl() }), el('button', { text: 'Zurück', onclick: zeichnen })]));
+  buehne.appendChild(el('div', { class: 'mitte' }, [qr(420), el('div', { class: 'code', text: raumName() }), el('p', { class: 'url', text: handyUrl() }), el('button', { text: 'Zurück', onclick: zeichnen })]));
 }
 
 /* ---------- Personen: Medaillen nach Reihenfolge des Fertigwerdens ---------- */
@@ -171,10 +184,10 @@ function zeichnen() {
 
 function startSeite(st) {
   buehne.appendChild(el('div', { class: 'willkommen' }, [
-    el('div', { class: 'qr-spalte' }, [qr(300), el('div', { class: 'code', text: b.raum }), el('p', { class: 'url', text: 'Raumcode' })]),
+    el('div', { class: 'qr-spalte' }, [qr(300), el('div', { class: 'code', text: raumName() })]),
     el('div', {}, [
       el('h1', { text: 'Reanimation' }),
-      el('p', { class: 'unter', text: 'Scannen Sie den QR-Code und geben Sie Ihren Vornamen ein.' }),
+      el('p', { class: 'unter', text: 'Scannen Sie den QR-Code auf dem Arbeitsblatt. Wählen Sie Ihre Klasse und geben Sie Ihren Vornamen ein.' }),
       el('h2', { style: 'margin-top:24px', text: st.personen.length + ' angemeldet' }),
       el('div', { class: 'namen' }, st.personen.map((p) => el('span', { class: 'name' + (p.online ? '' : ' aus'), text: p.name, onclick: () => personMenue(p) }))),
     ]),

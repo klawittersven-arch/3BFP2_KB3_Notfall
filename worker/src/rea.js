@@ -17,7 +17,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import * as R from '../../docs/rea-spiel.js';
 
-const RAUM_MUSTER = /^\d{4}$/;
+const RAUM_MUSTER = /^(\d{4}|k[12])$/;
+const KLASSENRAUM = /^k[12]$/;
 const ID_MUSTER = /^[a-z0-9]{8,40}$/;
 const SCHLUESSEL_MUSTER = /^[A-Za-z0-9]{20,64}$/;
 const NAME_MUSTER = /^[A-Za-z0-9ÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž _.-]+$/;
@@ -50,6 +51,12 @@ async function jsonLesen(request) {
   try { return JSON.parse(text); } catch (e) { return null; }
 }
 const stub = (env, raum) => env.REA.get(env.REA.idFromName('rea-' + raum));
+/* Klassenraum: entsteht von selbst, Ablauf verschiebt sich bei jeder Nutzung (4 Stunden Ruhe → gelöscht) */
+async function holen(env, raum) {
+  const s = stub(env, raum);
+  if (KLASSENRAUM.test(raum)) await s.sicherstellen(raum, R.KLASSEN_SCHLUESSEL, R.KLASSEN_DAUER_MS);
+  return s;
+}
 
 /* Anfragen unter /api/r/… – gibt null zurück, wenn der Weg nicht hierher gehört */
 export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, lebensdauerMs) {
@@ -57,7 +64,7 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
   if (weg === '/api/r/ws') {
     const raum = url.searchParams.get('raum') || '';
     if (!RAUM_MUSTER.test(raum)) return new Response('ungültig', { status: 400 });
-    return stub(env, raum).fetch(request);
+    return (await holen(env, raum)).fetch(request);
   }
   if (weg === '/api/r/raum' && request.method === 'POST') {
     const schluessel = zufall(32, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789');
@@ -71,13 +78,13 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
   if (weg === '/api/r/stand' && request.method === 'GET') {
     const raum = url.searchParams.get('raum') || '', schluessel = url.searchParams.get('schluessel') || '';
     if (!RAUM_MUSTER.test(raum) || !SCHLUESSEL_MUSTER.test(schluessel)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-    const erg = await stub(env, raum).stand(schluessel);
+    const erg = await (await holen(env, raum)).stand(schluessel);
     return antwort(erg, fehlerStatus(erg));
   }
   if (weg === '/api/r/zustand' && request.method === 'GET') {
     const raum = url.searchParams.get('raum') || '', geraeteId = url.searchParams.get('geraeteId') || '';
     if (!RAUM_MUSTER.test(raum) || !ID_MUSTER.test(geraeteId)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-    const erg = await stub(env, raum).zustand(geraeteId);
+    const erg = await (await holen(env, raum)).zustand(geraeteId);
     return antwort(erg, fehlerStatus(erg));
   }
   if (request.method === 'POST' && ['/api/r/anmelden', '/api/r/lehrer', '/api/r/melden', '/api/r/spiel'].includes(weg)) {
@@ -85,7 +92,7 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
     if (!d || typeof d !== 'object') return antwort({ ok: false, grund: 'ungueltig' }, 400);
     const raum = String(d.raum ?? '');
     if (!RAUM_MUSTER.test(raum)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-    const s = stub(env, raum);
+    const s = await holen(env, raum);
     let erg;
     if (weg === '/api/r/lehrer') {
       if (!SCHLUESSEL_MUSTER.test(String(d.schluessel ?? ''))) return antwort({ ok: false, grund: 'ungueltig' }, 400);
@@ -141,6 +148,18 @@ export class ReaRaum extends DurableObject {
     await this.ctx.storage.put('stand', R.neuerStand());
     await this.ctx.storage.setAlarm(meta.laeuftAb);
     return { ok: true, laeuftAb: meta.laeuftAb };
+  }
+
+  async sicherstellen(raum, schluessel, dauerMs) {
+    const m = await this.meta();
+    const jetzt = Date.now();
+    if (!m) return this.anlegen(raum, schluessel, dauerMs);
+    if (m.laeuftAb - jetzt < dauerMs - 600000) {   // höchstens alle 10 Minuten schreiben
+      m.laeuftAb = jetzt + dauerMs;
+      await this.ctx.storage.put('meta', m);
+      await this.ctx.storage.setAlarm(m.laeuftAb);
+    }
+    return { ok: true, laeuftAb: m.laeuftAb };
   }
 
   online() {
@@ -274,6 +293,12 @@ export class ReaRaum extends DurableObject {
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (!gleich(d.meta.schluessel, schluessel)) return { ok: false, grund: 'schluessel' };
     const typ = String(m.typ || '');
+    if (typ === 'neu') {   // „Neu beginnen“: alle Namen und Ergebnisse löschen; offene Handys melden sich von selbst neu an
+      d.st = R.neuerStand();
+      await this.sichern(d.st);
+      this.planen('alle');
+      return R.beamerAnsicht(d.st, Date.now(), this.online());
+    }
     const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'abfrage'];
     if (!erlaubt.includes(typ)) return { ok: false, grund: 'ungueltig' };
     const k = { typ, phase: String(m.phase || ''), an: m.an === true, start: m.start === true, id: String(m.id || ''), nr: Number(m.nr), keine: m.keine === true };
