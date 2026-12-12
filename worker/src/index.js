@@ -21,6 +21,8 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import * as S from './stunde.js';
+import { reaAnfrage, ReaRaum } from './rea.js';
+export { ReaRaum };
 
 const MAX_GERAETE = 80;
 const MAX_OHNE_HANDY = 20;
@@ -136,7 +138,10 @@ export default {
     const weg = url.pathname.replace(/\/+$/, '') || '/';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
-      if (weg === '/' && request.method === 'GET') return antwort({ dienst: 'KB III Notfallsituationen (3BFP2) – Woche 6 „Wer zuerst?“', ok: true });
+      if (weg === '/' && request.method === 'GET') return antwort({ dienst: 'KB III Notfallsituationen (3BFP2) – Woche 6 „Wer zuerst?“ und Reanimation (AB 1–3)', ok: true });
+      // Reanimation (AB 1–3): eigene Räume unter /api/r/…
+      const rea = await reaAnfrage(request, env, weg, url, antwort, fehlerStatus, lebensdauerMs);
+      if (rea) return rea;
       if (weg === '/api/ws') {
         const raum = url.searchParams.get('raum') || '';
         if (!RAUM_MUSTER.test(raum)) return new Response('ungültig', { status: 400 });

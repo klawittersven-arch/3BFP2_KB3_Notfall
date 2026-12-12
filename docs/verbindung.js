@@ -4,7 +4,8 @@
  * sperren ihn), fragt die Seite alle paar Sekunden nach (Reserve) und versucht es jede Minute
  * wieder live. Nach dem Entsperren des Handys wird sofort neu verbunden.
  *
- *   KB3Verbindung.starten({ basis, raum, geraeteId | schluessel, onStand, onStatus, onFehler })
+ *   KB3Verbindung.starten({ basis, raum, geraeteId | schluessel, onStand, onStatus, onFehler, wege? })
+ *     wege (freiwillig): { ws, stand, zustand } – andere Wege, z. B. '/api/r/ws' für die Reanimations-Stunde
  *     onStand(stand)      jeder neue Stand vom Worker
  *     onStatus(verbunden) true/false (für die Anzeige „Verbindung unterbrochen“)
  *     onFehler(grund)     'unbekannt' (Raum gibt es nicht mehr), 'entfernt', 'schluessel'
@@ -43,6 +44,7 @@
       if (o.onStand) o.onStand(m);
     }
 
+    var wege = o.wege || { ws: '/api/ws', stand: '/api/stand', zustand: '/api/zustand' };
     function adresse(weg) {
       var p = 'raum=' + encodeURIComponent(o.raum) + (lehrer ? '&schluessel=' + encodeURIComponent(o.schluessel) : '&geraeteId=' + encodeURIComponent(o.geraeteId));
       return o.basis + weg + '?' + p;
@@ -52,7 +54,7 @@
     function wsStarten() {
       if (aus) return;
       clearTimeout(wsTimer);
-      var url = adresse('/api/ws').replace(/^http/, 'ws');
+      var url = adresse(wege.ws).replace(/^http/, 'ws');
       var w;
       try { w = new WebSocket(url); } catch (e) { wsFehlgeschlagen(); return; }
       ws = w;
@@ -104,7 +106,7 @@
     function abfragen() {
       if (aus || modus !== 'abfrage') return;
       clearTimeout(abfrageTimer);
-      fetch(adresse(lehrer ? '/api/stand' : '/api/zustand'), { cache: 'no-store', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' })
+      fetch(adresse(lehrer ? wege.stand : wege.zustand), { cache: 'no-store', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' })
         .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
         .then(function (x) {
           if (x.status === 404) x.d = { ok: false, grund: 'unbekannt' };

@@ -91,3 +91,28 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 - Handys melden nur: Gruppenschritte, Check-Stand („3 von 5“, Leben), Kennungen falscher Antworten (z. B. `c3`),
   Zahl der Zusatzfragen, Einstiegs-Stimmen (der Beamer erhält nur Summen).
 - Ein Raum wird nach 6 Stunden automatisch gelöscht. Keine Noten. Cloudflare-Protokolle sind abgeschaltet.
+
+---
+
+# Reanimation (AB 1–3) – Christins Tag, Takt-Trainer, Jacke, Rea-Team, Sauerstoff
+
+| Adresse | wofür |
+|---|---|
+| https://klawittersven-arch.github.io/3BFP2_KB3_Notfall/rea-beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“, Reiter unten |
+| https://klawittersven-arch.github.io/3BFP2_KB3_Notfall/rea.html | Handy (QR-Code am Beamer bzw. auf AB 1; Raumcode eingeben) |
+| …/rea.html?teil=o2 | Handy, AB 3 „Für die Schnellen“ (Sauerstoff) |
+| …/rea-test.html | **Testseite**: Beamer + 4 Handys in einem Fenster, ohne Server. „Sie“ sind Teamleitung, Tom, Elif und Jonas spielen im Rea-Team automatisch. |
+
+Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·
+Jacke (2 Minuten, Takt nur in den ersten und letzten 30 s) · Rea-Team · Rangliste · AB 3.
+Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
+(🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Zeit + Strafsekunden.
+
+Rea-Team: Gruppen zu viert (3–5) werden zufällig ausgelost; jede Runde eine neue Teamleitung (Tipp nach 15 s).
+Alle anderen tippen erst „Verstanden“ (15 s offen), dann den richtigen Knopf; falscher Knopf = +10 s.
+Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
+Runde 3 Frau Lutz im Bad (Schock, Wechsel bei der Herzdruckmassage).
+
+Dateien: `docs/rea-*.js` (Handy, Beamer, Inhalte, Spiellogik, Verbindung, AB 3), `worker/src/rea.js` (Durable Object „ReaRaum“,
+Wege `/api/r/…`), Test: `node tests/rea.test.mjs`. Die Spiellogik `docs/rea-spiel.js` benutzen Worker und Testseite gemeinsam.
+Bilder in `docs/bilder/rea/` (mit ChatGPT erstellt, Figuren wie im Leitfall).
