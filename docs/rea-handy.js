@@ -470,6 +470,14 @@ function rtSpielen(daten) {
   }).catch(() => {});
 }
 
+// Hinweis für die Teamleitung zu Beginn jeder Runde
+function leitungHinweis() {
+  return el('div', { class: 'tipp leitung-hinweis' }, [
+    el('div', { style: 'font-weight:700', text: '💡 Denken Sie daran:' }),
+    el('div', { text: 'Sie geben nicht nur Aufgaben weiter. Sie gehören selbst zum Rettungsteam: Manche Aufgaben machen Sie selbst (Knöpfe unter „Das machen Sie selbst“).' }),
+  ]);
+}
+
 function rtZeigen() {
   clearInterval(uhrTimer);
   const rt = s.stand && s.stand.rt;
@@ -499,7 +507,7 @@ function rtZeigen() {
       R ? el('img', { class: 'bildkarte', src: R.bild, alt: '' }) : null,
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
-      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, welche Aufgabe Sie ansagen. Sagen Sie jede Aufgabe laut an – wer zuständig ist, meldet sich.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihrer Rolle? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
+      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihrer Rolle? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
     ]));
     return;
@@ -529,9 +537,11 @@ function rtZeigen() {
       if (!r.ichLeite) {
         box.appendChild(el('p', { style: 'font-size:18px', text: 'Übernehmen Sie die Leitung: Sagen Sie laut „Ich leite!“ und tippen Sie.' }));
         box.appendChild(el('button', { class: 'verstanden', text: '🧭 Ich leite!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'ichleite' }); } }));
+        box.appendChild(leitungHinweis());
       } else {
         box.appendChild(el('p', { style: 'font-size:18px', text: 'Warten Sie, bis alle „Verstanden!“ sagen und tippen.' }));
         box.appendChild(el('p', { class: 'klein', text: 'Noch nicht bestätigt: ' + (r.offen.join(', ') || '–') }));
+        box.appendChild(leitungHinweis());
       }
     } else if (!r.ichLeite) {
       box.appendChild(el('p', { style: 'font-size:18px', text: 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' }));
@@ -590,19 +600,14 @@ function rtZeigen() {
     uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + (r.straf ? ' +' + r.straf + ' s' : '');
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
-        if (tippBox.dataset.text !== r.tipp.text + r.tipp.selbst) {
-          tippBox.dataset.text = r.tipp.text + r.tipp.selbst;
+        if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text) {
+          tippBox.dataset.text = r.tipp.ab + r.tipp.text;
           tippBox.hidden = false;
           tippBox.innerHTML = '';
-          if (r.tipp.selbst) {
-            tippBox.appendChild(el('div', { class: 'klein', text: 'Jetzt sind Sie selbst dran:' }));
-            tippBox.appendChild(el('div', { class: 'ansage-text', text: r.tipp.text }));
-            tippBox.appendChild(el('div', { class: 'klein', text: 'Tippen Sie unten auf diesen Knopf.' }));
-          } else {
-            tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
-            tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
-            tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – sonst nachfragen.' }));
-          }
+          // Immer gleich aufgebaut: Die Teamleitung muss selbst erkennen, ob sie die Aufgabe weitergibt oder selbst macht
+          tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
+          tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
+          tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
         }
       } else tippBox.hidden = true;
     }

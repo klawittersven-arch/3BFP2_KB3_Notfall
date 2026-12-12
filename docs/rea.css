@@ -66,3 +66,4 @@
 /* Rea-Team: Ansage für die Teamleitung (sofort sichtbar) */
 .tipp.ansage{background:#FFF2CC;border:2px solid #E0A800;border-radius:12px;padding:10px 12px;margin:10px 0 4px}
 .tipp.ansage .ansage-text{font-size:21px;font-weight:800;color:#3B2F00;margin:4px 0}
+.tipp.leitung-hinweis{text-align:left}

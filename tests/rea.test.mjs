@@ -109,7 +109,7 @@ spieleDurch(7, true);
   const e = R.spielen(st, l, { typ: 'knopf', knopf: 'puls_hand' }, 100);
   pruefe(e.ergebnis === 'falsch' && g.r.straf === R.STRAFE_S, 'Teamleitung: falscher Knopf = Strafe');
   const tipp = R.handyAnsicht(st, l, 100).rt.r.tipp;
-  pruefe(tipp && tipp.selbst && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort: selbst ansprechen');
+  pruefe(tipp && !('selbst' in tipp) && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort, auch bei eigener Aufgabe – ohne Hinweis „selbst“');
 }
 
 /* ---------- Start: entfernte Person blockiert das Team nicht ---------- */

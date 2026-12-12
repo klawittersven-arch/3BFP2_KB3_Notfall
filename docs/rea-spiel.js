@@ -23,7 +23,7 @@ export function klasseName(raum) { const k = KLASSEN.find((x) => x.raum === raum
 // Rollen: L = Teamleitung, D = Drücken, N = Notruf, A = AED/Koffer, H = Helfer (nur bei 5 Personen).
 // Bei 3 Personen übernimmt eine Person N und A (Rolle „NA“).
 export const ROLLEN = {
-  L: { name: 'Teamleitung', emoji: '🧭', kurz: 'Sie leiten das Team. Sie sagen allen mit Namen, was zu tun ist – und machen selbst: ansprechen, Atmung prüfen, beatmen.' },
+  L: { name: 'Teamleitung', emoji: '🧭', kurz: 'Sie leiten das Team: Sie sagen laut an, was zu tun ist. Sie gehören selbst zum Rettungsteam – manche Aufgaben machen Sie selbst.' },
   D: { name: 'Drücken', emoji: '🫀', kurz: 'Sie sind für die Herzdruckmassage zuständig.' },
   N: { name: 'Notruf', emoji: '📞', kurz: 'Sie rufen 112 an und holen den Rettungsdienst.' },
   A: { name: 'AED und Koffer', emoji: '⚡', kurz: 'Sie holen AED und Notfallkoffer und bedienen den AED.' },
@@ -481,10 +481,9 @@ function rtFuerHandy(st, id, jetzt) {
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
       offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
     };
-    // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist
+    // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist (auch nicht, ob sie es selbst ist)
     if (rolle === 'L' && sch && r.start != null && !r.ende && r.angetreten !== false) {
-      const wer = personFuerRolle(r.rollen, sch.rolle);
-      aus.r.tipp = { ab: r.seit, selbst: wer === id, text: KNOEPFE[sch.knopf].text };
+      aus.r.tipp = { ab: r.seit, text: KNOEPFE[sch.knopf].text };
     }
   }
   return aus;
