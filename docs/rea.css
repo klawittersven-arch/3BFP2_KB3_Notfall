@@ -51,3 +51,6 @@
 @keyframes schlecht{0%{background:#F26B6B}100%{background:inherit}}
 .gruppenchip{display:inline-block;color:#fff;border-radius:999px;padding:4px 14px;font-weight:800;font-size:18px}
 .rolle.schmal{padding:6px 12px;margin:6px 0}.rolle.schmal .r-name{font-size:18px}
+.teamchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.teamchip{border-radius:999px;padding:4px 10px;font-size:15px;font-weight:600;color:#fff;background:#5D6D7E}
+.teamchip.D{background:#C0392B}.teamchip.N{background:#2E8B57}.teamchip.A{background:#B9770E}.teamchip.NA{background:#6C3483}.teamchip.H{background:#5D6D7E}

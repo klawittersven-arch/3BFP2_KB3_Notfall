@@ -6,7 +6,7 @@ Grundlage: Pflegias-Kopiervorlage „Gruppenarbeit Großschadensereignisse“ (B
 
 | Adresse | wofür |
 |---|---|
-| https://klawittersven-arch.github.io/3BFP2_KB3_Notfall/beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“ |
+| https://kb3-notfall.klawittersven.workers.dev/beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“ |
 | …/beamer.html?demo=1 | Probestunde mit 24 erfundenen SuS (läuft ohne Server) |
 | …/beamer.html?demo=20 | Probestunde mit 20 SuS (5 Gruppen, ohne D) |
 | …/w6.html?raum=1234 | Handy – kommt über den QR-Code am Beamer (Raumcode steckt schon drin) |
@@ -79,7 +79,7 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 
 ## Einrichtung (einmalig)
 
-1. **GitHub Pages:** Repository → Settings → Pages → „Deploy from a branch“, Branch `main`, Ordner `/docs`.
+1. **GitHub Pages:** nicht mehr nötig – der Worker liefert den Ordner `docs/` selbst aus (`assets` in `wrangler.jsonc`).
 2. **Cloudflare:** Workers & Pages → Create → „Import a repository“ → `3BFP2_KB3_Notfall` wählen,
    Projektname `kb3-notfall`, sonst nichts ändern (Cloudflare liest `wrangler.jsonc`). Danach geht jede Änderung
    nach ca. einer Minute automatisch online. Adresse: https://kb3-notfall.klawittersven.workers.dev
@@ -98,8 +98,8 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 
 | Adresse | wofür |
 |---|---|
-| https://klawittersven-arch.github.io/3BFP2_KB3_Notfall/rea-beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“, Reiter unten |
-| https://klawittersven-arch.github.io/3BFP2_KB3_Notfall/rea.html | Handy (QR-Code am Beamer bzw. auf AB 1; Raumcode eingeben) |
+| https://kb3-notfall.klawittersven.workers.dev/rea-beamer.html | **Beamer** (Laptop) – „Neuen Raum starten“, Reiter unten |
+| https://kb3-notfall.klawittersven.workers.dev/rea.html | Handy (QR-Code am Beamer bzw. auf AB 1; Raumcode eingeben) |
 | …/rea.html?teil=o2 | Handy, AB 3 „Für die Schnellen“ (Sauerstoff) |
 | …/rea-test.html | **Testseite**: Beamer + 4 Handys in einem Fenster, ohne Server. „Sie“ sind Teamleitung, Tom, Elif und Jonas spielen im Rea-Team automatisch. |
 

@@ -470,16 +470,16 @@ function rtZeigen() {
   }
   if (r.aed) sek.appendChild(el('div', { class: 'aed', html: '<b>⚡ AED:</b> ' + r.aed.replace(/[<>&]/g, '') }));
   const feed = el('ul', { class: 'feed' });
-  r.meldungen.slice().reverse().slice(0, 3).forEach((m) => feed.appendChild(el('li', { class: m.art, text: m.text })));
+  r.meldungen.slice().reverse().slice(0, 2).forEach((m) => feed.appendChild(el('li', { class: m.art, text: m.text })));
   if (!r.meldungen.length) feed.appendChild(el('li', { class: 'wendung', text: (RUNDEN[r.nr - 1] || {}).lage || 'Los geht’s!' }));
   sek.appendChild(feed);
   let tippBox = null;
   if (r.rolle === 'L') {
-    const team = el('ul', { class: 'team' }, r.team.filter((m) => m.rolle !== 'L').map((m) => {
+    const team = el('div', { class: 'teamchips' }, r.team.filter((m) => m.rolle !== 'L').map((m) => {
       const ro = ROLLEN[m.rolle] || ROLLEN.H;
-      return el('li', {}, [el('span', { text: m.name }), el('span', { text: ro.emoji + ' ' + ro.name })]);
+      return el('span', { class: 'teamchip ' + m.rolle, text: ro.emoji + ' ' + m.name + ' – ' + ro.name });
     }));
-    sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: 'Ihr Team – sagen Sie immer Name + Aufgabe:' }));
+    sek.appendChild(el('p', { style: 'margin:8px 0 2px;font-weight:700', text: 'Sagen Sie immer Name + Aufgabe:' }));
     sek.appendChild(team);
     tippBox = el('div', { class: 'tipp', hidden: true });
     sek.appendChild(tippBox);
@@ -499,6 +499,9 @@ function rtZeigen() {
     }
   }
   app.appendChild(sek);
+  // Neuer Schritt → nach oben, damit die neue Lage sichtbar ist
+  const marke = r.nr + ':' + r.schritt;
+  if (marke !== s.rtMarke) { s.rtMarke = marke; window.scrollTo(0, 0); }
   const tick = () => {
     uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + (r.straf ? ' +' + r.straf + ' s' : '');
     if (tippBox && r.tipp) {
