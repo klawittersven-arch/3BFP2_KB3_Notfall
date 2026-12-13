@@ -275,7 +275,7 @@ function schleifeBeamer() {
     if (i < schritte.length - 1) reihe.appendChild(el('div', { class: 'schleife-pfeil', text: '➜' }));
   });
   return el('div', { class: 'schleife-beamer' }, [reihe,
-    el('div', { class: 'schleife-leitung', text: '🧭 Teamleitung: laut „Ich leite!“ – Aufgaben laut ansagen – meldet sich niemand, ist es die eigene Aufgabe.' })]);
+    el('div', { class: 'schleife-leitung', text: '🧭 Teamleitung: laut „Ich leite!“ – Aufgaben laut ansagen – eigene Aufgaben selbst machen (das Handy zeigt, welche).' })]);
 }
 
 /* ---------- Jacke (nur Beamer, 2 Minuten) ---------- */

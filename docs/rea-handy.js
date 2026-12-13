@@ -484,7 +484,7 @@ function feedbackText(f) {
 // „So geht’s“: Die Schleife, nach der jede Runde funktioniert
 function schleifeKarte(leitung) {
   const schritte = leitung
-    ? [['🧭', 'Laut „Ich leite!“ sagen und tippen.'], ['📣', 'Ihr Handy zeigt die nächste Aufgabe: laut ansagen.'], ['👂', 'Warten, bis jemand laut „Verstanden!“ sagt.'], ['👆', 'Niemand meldet sich? Dann ist es Ihre eigene Aufgabe: selbst tippen.'], ['🔁', 'Die nächste Aufgabe ansagen.']]
+    ? [['🧭', 'Laut „Ich leite!“ sagen und tippen.'], ['📣', '„Sagen Sie jetzt laut an“: Aufgabe laut ansagen.'], ['👂', 'Warten, bis jemand laut „Verstanden!“ sagt.'], ['👆', '„Machen Sie das jetzt selbst“: eigenen Knopf tippen.'], ['🔁', 'Dann kommt die nächste Aufgabe.']]
     : [['👂', 'Zuhören: Was sagt die Teamleitung?'], ['🔍', 'Passt die Aufgabe zu einem Knopf auf Ihrem Handy?'], ['👍', 'Ja? Laut „Verstanden!“ sagen und „Verstanden“ tippen.'], ['👆', 'Ihren Knopf tippen und die Aufgabe machen.'], ['🔁', 'Wieder zuhören. Passt nichts? Dann nichts tippen!']];
   return el('div', { class: 'schleife' }, [
     el('div', { class: 'schleife-titel', text: leitung ? 'So geht’s für die Teamleitung' : 'So geht’s' }),
@@ -496,7 +496,7 @@ function schleifeKarte(leitung) {
 function leitungHinweis() {
   return el('div', { class: 'tipp leitung-hinweis' }, [
     el('div', { style: 'font-weight:700', text: '💡 Denken Sie daran:' }),
-    el('div', { text: 'Sie geben nicht nur Aufgaben weiter. Sie gehören selbst zum Rettungsteam: Manche Aufgaben machen Sie selbst (Ihre Knöpfe unten).' }),
+    el('div', { text: 'Sie geben nicht nur Aufgaben weiter. Sie gehören selbst zum Rettungsteam: Manche Aufgaben machen Sie selbst. Ihr Handy zeigt Ihnen jedes Mal, ob Sie ansagen oder selbst machen.' }),
   ]);
 }
 
@@ -795,7 +795,7 @@ function rtZeigen() {
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
       r.nr === 0 ? schleifeKarte(r.rolle === 'L') : null,
-      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihnen? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
+      el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen Sie selbst – dann steht da „Machen Sie das jetzt selbst“.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihnen? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
       r.stufe ? el('div', { class: 'stufe' }, [el('b', { text: (r.nr === 0 ? '' : 'Runde ' + r.nr + ' – ') + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]) : null,
       el('p', { class: 'klein', text: '⭐ Punkte: Jede erledigte Aufgabe +10. Schnell umgesetzt: bis zu +30 extra. Falscher Knopf: −20.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
@@ -926,25 +926,28 @@ function rtZeigen() {
     uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + ' ⭐ ' + (r.punkte || 0);
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
-        const selbst = !!(r.tipp.selbstAb && jetzt() >= r.tipp.selbstAb);
+        const selbst = !!r.tipp.selbst;
         if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text + !!r.tipp.warten + selbst) {
           tippBox.dataset.text = r.tipp.ab + r.tipp.text + !!r.tipp.warten + selbst;
           tippBox.hidden = false;
           tippBox.innerHTML = '';
+          tippBox.classList.toggle('selbst', selbst && !r.tipp.warten);
+          const aufgabe = r.tipp.text.startsWith('„') ? r.tipp.text + '!' : '„' + r.tipp.text + '!“';
           if (r.tipp.warten) {
             tippBox.appendChild(el('div', { class: 'klein', text: '⏳ Bitte kurz warten:' }));
             tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '“ läuft gerade.' }));
+          } else if (selbst) {
+            // Eigene Aufgabe der Teamleitung: selbst machen
+            tippBox.appendChild(el('div', { class: 'klein', text: '👆 Ihre Aufgabe – machen Sie das jetzt selbst:' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: r.tipp.text }));
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Tippen Sie unten auf den markierten Knopf.' }));
           } else {
-            // Immer gleich aufgebaut: Die Teamleitung muss selbst erkennen, ob sie die Aufgabe weitergibt oder selbst macht
+            // Aufgabe für jemand anderen: laut ansagen
             tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
-            tippBox.appendChild(el('div', { class: 'ansage-text', text: r.tipp.text.startsWith('„') ? r.tipp.text + '!' : '„' + r.tipp.text + '!“' }));
-            tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
-            // Nach 15 s: Hinweis, wenn es die eigene Aufgabe der Teamleitung ist
-            if (selbst) {
-              tippBox.appendChild(el('div', { class: 'selbst-hinweis', text: '👉 Das ist Ihre eigene Aufgabe! Tippen Sie unten selbst auf diesen Knopf.' }));
-              app.querySelectorAll('.knoepfe button').forEach((b) => { if (b.textContent === r.tipp.text) b.classList.add('hervor'); });
-            }
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: aufgabe }));
+            tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“.' }));
           }
+          app.querySelectorAll('.knoepfe button').forEach((b) => b.classList.toggle('hervor', selbst && !r.tipp.warten && b.textContent === r.tipp.text));
         }
       } else tippBox.hidden = true;
     }

@@ -119,8 +119,8 @@ Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins T
 (🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
 
 Rea-Team: Teams zu viert (3–5) werden zufällig ausgelost („Team Frosch 🐸“); jede Runde eine neue Teamleitung.
-Start: Teamleitung tippt „Ich leite!“, alle anderen „Verstanden!“. Die Teamleitung sieht sofort, was sie ansagen soll –
-aber nicht, wer zuständig ist (auch nicht, ob sie es selbst ist). Alle anderen tippen erst „Verstanden“ (15 s offen), dann den Knopf.
+Start: Teamleitung tippt „Ich leite!“, alle anderen „Verstanden!“. Die Teamleitung sieht sofort, ob sie eine Aufgabe ansagen soll
+(gelb: „Sagen Sie jetzt laut an“) oder selbst machen soll (grün: „Machen Sie das jetzt selbst“, Knopf markiert) – aber nicht, wer sonst zuständig ist. Alle anderen tippen erst „Verstanden“ (15 s offen), dann den Knopf.
 Aufgaben am Handy: 📞 Notruf = 112 tippen + Gespräch mit der Leitstelle (5 W, Pflegias Bd. 2 S. 822; das Team macht parallel weiter) ·
 ⚡ AED = 2 Elektroden an die richtigen Stellen (anterior-apikal, S. 814; das Team wartet) · 🫀 Drücken = wirklich im Takt tippen und laut zählen;
 während der AED-Analyse „Hände weg“ (Tippen kostet Punkte), beim Beatmen 6 s Pause erlaubt.
@@ -136,7 +136,7 @@ Notruf-Gespräch: Runde 1 falsche Antworten aus ganz anderen Zusammenhängen, Ru
 Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
 Runde 2 „Fortgeschritten“ = 3 Knöpfe (nächste eigene Aufgaben + mindestens 1 falscher), Angehörige, Notruf parallel · Runde 3 „Profi“ = 6 Knöpfe (mindestens 2 falsche, im 2er-Raster), Angehörige + Wechsel.
 Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
-AED: Die 2 Stellen sind rot markiert. Teamleitung: Ist eine Aufgabe ihre eigene, kommt nach 15 s der Hinweis „Das ist Ihre eigene Aufgabe“.
+AED: Die 2 Stellen sind rot markiert.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
 Runde 3 Frau Lutz im Bad (Schock).
 

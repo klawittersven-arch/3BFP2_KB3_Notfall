@@ -152,3 +152,6 @@ svg.torso .ziel{animation:ziel 1.1s ease-in-out infinite;transform-box:fill-box;
 .lauf.viele .padzahl{font-size:40px}
 .lauf.viele .padsub{font-size:13px}
 .chat .blase.ls.falsch{background:#FCE4E4;color:#8E1B1B}
+.tipp.ansage.selbst{background:#E2EFDA;border-color:#2E8B57}
+.tipp.ansage.selbst .ansage-text{color:#1E5E2E}
+.knoepfe button.hervor{outline-color:#2E8B57}

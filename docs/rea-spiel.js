@@ -850,11 +850,11 @@ function rtFuerHandy(st, id, jetzt) {
     const meine = r.aktion && r.aktion.id === id ? r.aktion : r.laufend[id] || null;
     aus.r.mini = meine ? { art: meine.art, seit: meine.seit } : null;
     if (r.ende) aus.r.teile = punkteTeile(r);
-    // Die Teamleitung sieht sofort, was jetzt anzusagen ist – aber nicht, wer zuständig ist (auch nicht, ob sie es selbst ist)
+    // Die Teamleitung sieht sofort, ob sie die Aufgabe ansagen oder selbst machen soll – aber nicht, wer sonst zuständig ist
     if (rolle === 'L' && r.start != null && !r.ende && r.angetreten !== false) {
       const auf = auftrag(r, g);
       if (r.aktion) aus.r.tipp = { ab: r.aktion.seit, text: KNOEPFE[r.aktion.knopf].text, warten: true };
-      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text, selbstAb: zustaendig(r, g, id, auf) ? auf.seit + ((STUFEN[r.nr] || {}).selbstMs || SELBST_HINWEIS_MS) : null };
+      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text, selbst: zustaendig(r, g, id, auf) };   // eigene Aufgabe: selbst machen
     }
     // Proberunde: Nach ein paar Sekunden zeigt das Handy der zuständigen Person, dass sie gemeint ist
     if ((STUFEN[r.nr] || {}).probe && rolle !== 'L' && r.start != null && !r.ende && r.angetreten !== false) {

@@ -70,7 +70,7 @@ function spieleDurch(n, falschEinmal) {
         pruefe(auf.art !== 'schritt' && auf.art !== 'ereignis' || sicht.knoepfe.some((k) => k.k === auf.knopf), 'Runde ' + nr + ': der richtige Knopf ist sichtbar (' + auf.knopf + ')');
         if (nr >= 2 && sicht.knoepfe.length >= 3) pruefe(sicht.knoepfe.some((k) => R.KNOEPFE[k.k].falsch || k.k !== auf.knopf), 'Runde ' + nr + ': nicht nur richtige Knöpfe');
         const lt = R.handyAnsicht(st, g.r.leitung, t).rt.r.tipp;
-        if (auf.art === 'schritt') pruefe(lt && (wer === g.r.leitung ? lt.selbstAb === g.r.seit + R.SELBST_HINWEIS_MS : lt.selbstAb === null), 'Hinweis „eigene Aufgabe“ nur bei eigener Aufgabe');
+        if (auf.art === 'schritt') pruefe(lt && lt.selbst === (wer === g.r.leitung), 'Teamleitung: „selbst machen“ nur bei eigener Aufgabe');
         t += 3000;
         if (falschEinmal && !fehlerGemacht && g.r.rollen[wer] !== 'L') {
           const e0 = R.spielen(st, wer, { typ: 'knopf', knopf: auf.knopf }, t);
@@ -150,7 +150,7 @@ spieleDurch(7, true);
   const e = R.spielen(st, l, { typ: 'knopf', knopf: 'puls_hand' }, 100);
   pruefe(e.ergebnis === 'falsch' && R.punkteSumme(g.r) === R.PUNKTE.falsch, 'Teamleitung: falscher Knopf = −20 Punkte');
   const tipp = R.handyAnsicht(st, l, 100).rt.r.tipp;
-  pruefe(tipp && !('selbst' in tipp) && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'Ansage sofort, auch bei eigener Aufgabe – ohne Hinweis „selbst“');
+  pruefe(tipp && tipp.selbst === true && tipp.ab <= 100 && tipp.text === R.KNOEPFE.ansprechen.text, 'eigene Aufgabe sofort als „selbst machen“');
 }
 
 /* ---------- Start: entfernte Person blockiert das Team nicht ---------- */
@@ -233,7 +233,7 @@ spieleDurch(7, true);
         falschGetestet = true;
       }
     } else {
-      pruefe(R.handyAnsicht(st, l, t).rt.r.tipp.selbstAb === g.r.seit + R.PROBE_HILFE_MS, 'Teamleitung: Hinweis „eigene Aufgabe“ schon nach 6 s');
+      pruefe(R.handyAnsicht(st, l, t).rt.r.tipp.selbst === true, 'Teamleitung: „Machen Sie das jetzt selbst“');
     }
     t += 2000;
     if (g.r.rollen[a.person] !== 'L') R.spielen(st, a.person, { typ: 'verstanden' }, t);
