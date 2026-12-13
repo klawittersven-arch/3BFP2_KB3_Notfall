@@ -275,19 +275,21 @@ function jackeSeite() {
   const herz = el('div', { class: 'herz', text: '🫀' });
   box.appendChild(el('h1', { text: '🧥 Übung mit der Jacke – 2 Minuten' }));
   box.appendChild(el('p', { class: 'unter', text: 'Stehen Sie am Tisch. Jacke zusammenrollen. Arme gestreckt, Schultern über den Händen, Handballen in die Mitte. Drücken Sie kräftig!' }));
-  box.appendChild(herz); box.appendChild(uhr); box.appendChild(text);
+  // Links das Bild (so wird gedrückt), rechts Herz, Uhr und Anweisung
+  const rechts = el('div', { class: 'jacke-rechts' }, [herz, uhr, text]);
+  box.appendChild(el('div', { class: 'jacke-zeile' }, [el('img', { class: 'jacke-bild', src: 'bilder/rea/jacke_uebung.jpg', alt: 'Eine Pflegeschülerin drückt am Tisch mit gestreckten Armen auf eine zusammengerollte Jacke.' }), rechts]));
   ton.schlag = () => { herz.classList.add('schlag'); setTimeout(() => herz.classList.remove('schlag'), 90); };
   if (!b.jacke) {
     uhr.textContent = '2:00';
     text.textContent = 'Zählen Sie laut im Chor: 1 bis 30 – dann 2 × Beatmen andeuten.';
-    box.appendChild(el('button', { class: 'gross', text: '▶ Start (Takt kommt sofort)', onclick: () => {
+    rechts.appendChild(el('button', { class: 'gross', text: '▶ Start (Takt kommt sofort)', onclick: () => {
       b.jacke = { start: Date.now(), timer: null, taktAn: null };
       b.jacke.timer = setInterval(jackeTick, 200);
       zeichnen();
     } }));
     return;
   }
-  box.appendChild(el('button', { text: '⏹ Abbrechen', onclick: () => { jackeStopp(); zeichnen(); } }));
+  rechts.appendChild(el('button', { text: '⏹ Abbrechen', onclick: () => { jackeStopp(); zeichnen(); } }));
   function jackeTick() {
     if (!b.jacke) return;
     const t = Date.now() - b.jacke.start;

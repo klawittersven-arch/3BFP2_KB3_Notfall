@@ -43,3 +43,7 @@
 .menue button{display:block;width:100%;margin:6px 0;text-align:left}
 .testhinweis{background:#FBE3D6;border-radius:8px;padding:6px 12px;font-size:16px;display:inline-block}
 .gruppe .punkte-gross{font-size:24px;font-weight:800;color:#7F6000;margin:4px 0 2px}
+.jacke-zeile{display:flex;align-items:center;justify-content:center;gap:28px;margin-top:8px}
+.jacke-bild{width:46%;max-height:58vh;object-fit:contain;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#FFF8EC}
+.jacke-rechts{flex:1;min-width:0}
+.jacke-rechts .phase{font-size:30px}
