@@ -134,7 +134,8 @@ Proberunde (vor Runde 1, Knopf „🧪 Proberunde vorbereiten“, zählt nicht f
 zeigen vorher die Schleife „So geht’s“: Zuhören → Mein Knopf? → „Verstanden!“ → Knopf tippen → wieder zuhören.
 Notruf-Gespräch: Runde 1 falsche Antworten aus ganz anderen Zusammenhängen, Runde 2 passend zum Pflegeheim, aber klar gegen den Fall, Runde 3 glaubwürdig.
 Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
-Runde 2 „Fortgeschritten“ = alle eigenen Knöpfe der Runde + 2 falsche, Angehörige, Notruf parallel · Runde 3 „Profi“ = alle Knöpfe der Rolle, Angehörige + Wechsel.
+Runde 2 „Fortgeschritten“ = 3 Knöpfe (nächste eigene Aufgaben + mindestens 1 falscher), Angehörige, Notruf parallel · Runde 3 „Profi“ = 6 Knöpfe (mindestens 2 falsche, im 2er-Raster), Angehörige + Wechsel.
+Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
 AED: Die 2 Stellen sind rot markiert. Teamleitung: Ist eine Aufgabe ihre eigene, kommt nach 15 s der Hinweis „Das ist Ihre eigene Aufgabe“.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
 Runde 3 Frau Lutz im Bad (Schock).

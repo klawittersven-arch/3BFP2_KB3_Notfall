@@ -65,11 +65,11 @@ export const KNOEPFE = {
 };
 
 const ROLLEN_KNOEPFE = {
-  L: ['ansprechen', 'atmung', 'beatmen', 'puls_hand', 'oberkoerper', 'bz'],
+  L: ['ansprechen', 'atmung', 'beatmen', 'wegtreten', 'puls_hand', 'oberkoerper', 'bz'],
   D: ['boden', 'platz', 'ziehen', 'hdm_start', 'weiterdruecken', 'uebernehmen', 'einweisen', 'betreuen', 'beine_hoch', 'seitenlage'],
   N: ['notruf', 'einweisen', 'uebernehmen', 'betreuen', 'angehoerige', 'hausarzt', 'wasser'],
-  A: ['aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'uebernehmen', 'betreuen', 'rr', 'fenster'],
-  NA: ['notruf', 'einweisen', 'uebernehmen', 'betreuen', 'aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'angehoerige', 'rr', 'fenster'],
+  A: ['aed_holen', 'aed_kleben', 'schock', 'doku', 'uebernehmen', 'betreuen', 'rr', 'fenster'],
+  NA: ['notruf', 'einweisen', 'uebernehmen', 'betreuen', 'aed_holen', 'aed_kleben', 'schock', 'doku', 'angehoerige', 'rr', 'fenster'],
   H: ['uebernehmen', 'betreuen', 'begleiten', 'wasser', 'beine_hoch', 'fenster'],
 };
 
@@ -94,10 +94,10 @@ export const STUFEN = {
     text: 'Zum Üben (zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe. Das Handy hilft Ihnen Schritt für Schritt. Falsch tippen kostet aber schon Punkte!' },
   1: { name: 'Einstieg', nurNaechster: true, falsche: 0, angehoerige: false, wechsel: false, notrufParallel: false,
     text: 'Zum Reinkommen: Sie sehen immer nur Ihren nächsten Knopf. Hören Sie gut zu, wann er dran ist.' },
-  2: { name: 'Fortgeschritten', falsche: 2, angehoerige: true, wechsel: false, notrufParallel: true,
-    text: 'Jetzt sehen Sie alle Ihre Knöpfe – und 2 falsche. Neu: Angehörige kommen dazu.' },
-  3: { name: 'Profi', alle: true, angehoerige: true, wechsel: true, notrufParallel: true,
-    text: 'Alle Knöpfe, auch viele falsche. Neu: Wechsel beim Drücken – wer drückt, wird müde.' },
+  2: { name: 'Fortgeschritten', falsche: 3, anzeige: 3, minFalsch: 1, angehoerige: true, wechsel: false, notrufParallel: true,
+    text: 'Jetzt sehen Sie 3 Knöpfe: Ihre nächsten Aufgaben – und falsche. Neu: Angehörige kommen dazu.' },
+  3: { name: 'Profi', alle: true, anzeige: 6, minFalsch: 2, angehoerige: true, wechsel: true, notrufParallel: true,
+    text: 'Jetzt sehen Sie 6 Knöpfe, mehrere davon falsch. Neu: Wechsel beim Drücken – wer drückt, wird müde.' },
 };
 export const SELBST_HINWEIS_MS = 15000;  // Teamleitung: Hinweis „Das ist Ihre eigene Aufgabe“
 export const WECHSEL_MS = 40000;        // Wechsel bei der Herzdruckmassage (im Spiel nach 40 s Drücken, in echt alle 2 Minuten)
@@ -141,7 +141,7 @@ export const RUNDEN = [
       { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
       { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
       { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patientin nicht berühren!' },
-      { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Frau Maler.', aed: 'Kein Schock empfohlen. Beginnen Sie sofort mit der Herzdruckmassage.' },
+      { rolle: 'L', knopf: 'wegtreten', info: 'Niemand berührt Frau Maler.', aed: 'Kein Schock empfohlen. Beginnen Sie sofort mit der Herzdruckmassage.' },
       { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
       { rolle: 'A', knopf: 'doku', info: '{A} holt die Pflegedokumentation für den Notarzt.' },
       { rolle: 'N', knopf: 'einweisen', info: '{N} holt den Notarzt an der Tür ab und bringt ihn ins Zimmer.' },
@@ -171,7 +171,7 @@ export const RUNDEN = [
       { rolle: 'H', knopf: 'begleiten', nurMitH: true, info: '{H} begleitet die anderen Bewohnerinnen und Bewohner aus dem Raum.' },
       { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
       { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patient nicht berühren!' },
-      { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Herrn Brenner.', aed: 'Schock empfohlen. Niemand berührt den Patienten! Drücken Sie die Schock-Taste.' },
+      { rolle: 'L', knopf: 'wegtreten', info: 'Niemand berührt Herrn Brenner.', aed: 'Schock empfohlen. Niemand berührt den Patienten! Drücken Sie die Schock-Taste.' },
       { rolle: 'A', knopf: 'schock', info: 'Der Schock ist abgegeben.', aed: 'Schock abgegeben. Beginnen Sie sofort mit der Herzdruckmassage.' },
       { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
       { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
@@ -199,7 +199,7 @@ export const RUNDEN = [
       { rolle: 'D', knopf: 'hdm_start', info: '{D} drückt: 100–120 pro Minute, 5–6 cm tief – und zählt laut mit.' },
       { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
       { rolle: 'A', knopf: 'aed_kleben', beginn: '{A} schaltet den AED ein und klebt die Elektroden auf. {P} drückt weiter.', info: 'Die Elektroden kleben richtig. Der AED analysiert den Herzrhythmus.', aed: 'Analyse läuft. Patientin nicht berühren!' },
-      { rolle: 'A', knopf: 'wegtreten', info: 'Niemand berührt Frau Lutz.', aed: 'Schock empfohlen. Niemand berührt die Patientin! Drücken Sie die Schock-Taste.' },
+      { rolle: 'L', knopf: 'wegtreten', info: 'Niemand berührt Frau Lutz.', aed: 'Schock empfohlen. Niemand berührt die Patientin! Drücken Sie die Schock-Taste.' },
       { rolle: 'A', knopf: 'schock', info: 'Der Schock ist abgegeben.', aed: 'Schock abgegeben. Beginnen Sie sofort mit der Herzdruckmassage.' },
       { rolle: 'P', knopf: 'weiterdruecken', info: '{P} drückt sofort weiter.' },
       { rolle: 'L', knopf: 'beatmen', info: '{L} beatmet 2-mal mit Beutel und Maske. Dann drückt {P} sofort weiter.' },
@@ -423,7 +423,7 @@ function knoepfeFuer(rolle, rollenAlle) {
   let liste = ROLLEN_KNOEPFE[rolle] ? ROLLEN_KNOEPFE[rolle].slice() : [];
   const ids = Object.values(rollenAlle);
   // Bei 2 Personen (L + D) bekommt D zusätzlich die Notruf-/AED-Knöpfe
-  if (rolle === 'D' && !ids.includes('N') && !ids.includes('NA') && !ids.includes('A')) liste = liste.concat(['notruf', 'aed_holen', 'aed_kleben', 'wegtreten', 'schock', 'doku', 'uebernehmen']);
+  if (rolle === 'D' && !ids.includes('N') && !ids.includes('NA') && !ids.includes('A')) liste = liste.concat(['notruf', 'aed_holen', 'aed_kleben', 'schock', 'doku', 'uebernehmen']);
   if (rolle === 'L' && ids.length === 1) liste = Object.keys(KNOEPFE);
   return mischen(Array.from(new Set(liste)));
 }
@@ -568,11 +568,37 @@ function befreit(r, g, id) {
 }
 
 // Knöpfe, die das Handy zeigt (Runde 1: nur der nächste eigene Knopf)
+// Runde 2: 3 Knöpfe, Runde 3: 6 Knöpfe – alle passen ohne Scrollen auf das Handy.
+// Gezeigt werden die nächsten eigenen Aufgaben (und ein laufendes Ereignis), der Rest sind falsche Knöpfe. Die Reihenfolge bleibt fest.
 function knoepfeAnzeigen(r, g, id) {
   const alle = r.knoepfe[id] || [];
-  if (!(STUFEN[r.nr] || {}).nurNaechster) return alle;
-  const k = naechsterKnopf(r, g, id);
-  return k && alle.includes(k) ? [k] : [];
+  const stufe = STUFEN[r.nr] || STUFEN[3];
+  if (stufe.nurNaechster) {
+    const k = naechsterKnopf(r, g, id);
+    return k && alle.includes(k) ? [k] : [];
+  }
+  const max = stufe.anzeige || alle.length;
+  if (alle.length <= max) return alle;
+  const wahl = [];
+  const dazu = (k) => { if (k && alle.includes(k) && !wahl.includes(k) && wahl.length < max) wahl.push(k); };
+  if (r.ereignis && ereignisKandidaten(r, g).includes(id)) dazu(r.ereignis.knopf);
+  const eigene = eigeneOffen(r, g, id);
+  eigene.slice(0, Math.max(1, max - (stufe.minFalsch || 0))).forEach(dazu);
+  alle.filter((k) => !eigene.includes(k)).forEach(dazu);   // falsche Knöpfe (feste Reihenfolge)
+  return alle.filter((k) => wahl.includes(k));
+}
+
+// Die noch offenen eigenen Aufgaben dieser Person, in der Reihenfolge der Runde
+function eigeneOffen(r, g, id) {
+  const schritte = schritteFuer(r.nr, g);
+  const aus = [];
+  for (let i = r.schritt; i < schritte.length; i++) {
+    if (i === r.schritt && r.aktion) continue;
+    const sch = schritte[i];
+    const wer = sch.rolle === 'P' ? (r.hdm.person || personFuerRolle(r.rollen, 'D')) : personFuerRolle(r.rollen, sch.rolle);
+    if (wer === id && !aus.includes(sch.knopf)) aus.push(sch.knopf);
+  }
+  return aus;
 }
 
 function knopfGeben(r, id, knopf) {

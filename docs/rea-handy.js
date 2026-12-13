@@ -857,21 +857,26 @@ function rtZeigen() {
     uhrTimer = setInterval(() => { uhr0.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start); }, 500);
     return;
   }
-  // Runde läuft
-  const sek = el('section', { class: 'karte' });
-  const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: (r.nr === 0 ? 'Probe' : 'Runde ' + r.nr) + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt }), el('span', { text: '' })]);
+  // Runde läuft – kompakt, damit alle Knöpfe ohne Scrollen sichtbar sind
+  const sek = el('section', { class: 'karte lauf' });
+  const uhr = el('div', { class: 'kopfzeile' }, [
+    el('span', { class: 'rollenchip ' + r.rolle, text: rolle.emoji + ' ' + ({ L: 'Leitung', D: 'Drücken', N: 'Notruf', A: 'AED', NA: 'Notruf+AED', H: 'Helfer' }[r.rolle] || rolle.name) }),
+    el('span', { class: 'schrittinfo', text: (r.nr === 0 ? 'Probe' : 'R' + r.nr) + ' · ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt }),
+    el('span', { class: 'uhrinfo', text: '' }),
+  ]);
   sek.appendChild(uhr);
-  sek.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
+  // Rückmeldung als Einblendung oben (schiebt nichts nach unten)
   if (rtFeedback && rtFeedback.bis > Date.now()) {
-    sek.appendChild(el('div', { class: 'rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: feedbackText(rtFeedback) }));
+    app.appendChild(el('div', { class: 'toast rueck ' + (rtFeedback.art === 'gut' ? 'gut' : 'schlecht'), text: feedbackText(rtFeedback) }));
     setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
   }
   if (r.aed) sek.appendChild(el('div', { class: 'aed', html: '<b>⚡ AED:</b> ' + r.aed.replace(/[<>&]/g, '') }));
   // Druckfläche für die Person, die gerade drückt
   const druecke = r.hdm && r.hdm.ich && r.hdm.an;
   if (druecke) sek.appendChild(padHolen(r));
+  if (druecke && r.knoepfe.length > 3) sek.classList.add('viele');   // kleinere Druckfläche, damit alle Knöpfe passen
   const feed = el('ul', { class: 'feed' });
-  r.meldungen.slice().reverse().slice(0, 2).forEach((m) => feed.appendChild(el('li', { class: m.art }, [el('span', { text: m.text }), m.plus ? el('b', { class: 'plus ' + (m.plus > 0 ? 'pos' : 'neg'), text: ' ' + plusText(m.plus) }) : null])));
+  r.meldungen.slice().reverse().slice(0, 1).forEach((m) => feed.appendChild(el('li', { class: m.art }, [el('span', { text: m.text }), m.plus ? el('b', { class: 'plus ' + (m.plus > 0 ? 'pos' : 'neg'), text: ' ' + plusText(m.plus) }) : null])));
   if (!r.meldungen.length) feed.appendChild(el('li', { class: 'wendung', text: (rundeDaten(r.nr) || {}).lage || 'Los geht’s!' }));
   sek.appendChild(feed);
   let tippBox = null;
@@ -881,9 +886,9 @@ function rtZeigen() {
   } else if (r.rolle === 'L') {
     tippBox = el('div', { class: 'tipp ansage', hidden: true });
     sek.appendChild(tippBox);
-    sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: r.stufe && r.stufe.nurNaechster ? 'Ihre nächste eigene Aufgabe:' : 'Das machen Sie selbst:' }));
+    sek.appendChild(el('p', { style: 'margin:6px 0 0;font-weight:700', text: r.stufe && r.stufe.nurNaechster ? 'Ihre nächste eigene Aufgabe:' : 'Das machen Sie selbst:' }));
     if (!r.knoepfe.length) sek.appendChild(el('p', { class: 'klein', text: 'Gerade keine eigene Aufgabe. Sagen Sie die Aufgaben an.' }));
-    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, 'data-k': k.k, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke || r.knoepfe.length > 3 ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, 'data-k': k.k, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
   } else {
     const frei = r.frei > jetzt();
     // Proberunde: Hilfe Schritt für Schritt
@@ -901,7 +906,7 @@ function rtZeigen() {
     if (frei) sek.appendChild(el('p', { class: 'ok', style: 'margin:8px 0 0', text: 'Jetzt den richtigen Knopf tippen:' }));
     if (frei) sek.appendChild(leiste2);
     if (r.stufe && r.stufe.nurNaechster) sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: r.knoepfe.length ? 'Ihre nächste Aufgabe:' : 'Gerade keine Aufgabe für Sie. Hören Sie gut zu.' }));
-    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { class: zeigeKnopf ? 'hervor' : '', text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke || r.knoepfe.length > 3 ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { class: zeigeKnopf ? 'hervor' : '', text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
     if (frei) {
       const bis = r.frei;
       const t = () => { const rest = bis - jetzt(); leiste2.style.width = Math.max(0, 100 * rest / 15000) + '%'; if (rest <= 0 && s.modul === 'rt') rtZeigen(); };
@@ -916,7 +921,7 @@ function rtZeigen() {
   const marke = r.nr + ':' + r.schritt;
   if (marke !== s.rtMarke) { s.rtMarke = marke; if (!druecke) window.scrollTo(0, 0); }
   const tick = () => {
-    uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + ' · ⭐ ' + (r.punkte || 0);
+    uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + ' ⭐ ' + (r.punkte || 0);
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
         const selbst = !!(r.tipp.selbstAb && jetzt() >= r.tipp.selbstAb);
@@ -930,7 +935,7 @@ function rtZeigen() {
           } else {
             // Immer gleich aufgebaut: Die Teamleitung muss selbst erkennen, ob sie die Aufgabe weitergibt oder selbst macht
             tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
-            tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
+            tippBox.appendChild(el('div', { class: 'ansage-text', text: r.tipp.text.startsWith('„') ? r.tipp.text + '!' : '„' + r.tipp.text + '!“' }));
             tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
             // Nach 15 s: Hinweis, wenn es die eigene Aufgabe der Teamleitung ist
             if (selbst) {

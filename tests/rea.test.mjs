@@ -65,7 +65,10 @@ function spieleDurch(n, falschEinmal) {
         pruefe(g.r.knoepfe[wer].includes(auf.knopf), 'Gruppe ' + g.id + ': ' + wer + ' (' + g.r.rollen[wer] + ') hat Knopf ' + auf.knopf);
         const sicht = R.handyAnsicht(st, wer, t).rt.r;
         if (nr === 1 && auf.art === 'schritt') pruefe(sicht.knoepfe.length === 1 && sicht.knoepfe[0].k === auf.knopf, 'Runde 1: nur der nächste Knopf (' + auf.knopf + ')');
-        if (nr === 2) pruefe(sicht.knoepfe.filter((k) => R.KNOEPFE[k.k].falsch).length <= 2, 'Runde 2: höchstens 2 falsche Knöpfe');
+        if (nr === 2) pruefe(sicht.knoepfe.length <= 3, 'Runde 2: höchstens 3 Knöpfe');
+        if (nr === 3) pruefe(sicht.knoepfe.length <= 6, 'Runde 3: höchstens 6 Knöpfe');
+        pruefe(auf.art !== 'schritt' && auf.art !== 'ereignis' || sicht.knoepfe.some((k) => k.k === auf.knopf), 'Runde ' + nr + ': der richtige Knopf ist sichtbar (' + auf.knopf + ')');
+        if (nr >= 2 && sicht.knoepfe.length >= 3) pruefe(sicht.knoepfe.some((k) => R.KNOEPFE[k.k].falsch || k.k !== auf.knopf), 'Runde ' + nr + ': nicht nur richtige Knöpfe');
         const lt = R.handyAnsicht(st, g.r.leitung, t).rt.r.tipp;
         if (auf.art === 'schritt') pruefe(lt && (wer === g.r.leitung ? lt.selbstAb === g.r.seit + R.SELBST_HINWEIS_MS : lt.selbstAb === null), 'Hinweis „eigene Aufgabe“ nur bei eigener Aufgabe');
         t += 3000;
