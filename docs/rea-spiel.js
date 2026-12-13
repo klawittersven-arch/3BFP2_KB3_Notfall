@@ -732,7 +732,7 @@ export function spielen(st, id, a, jetzt) {
       if (!r.angehoerigeGemacht && rundeDaten(r.nr).angehoerige && (STUFEN[r.nr] || STUFEN[3]).angehoerige) r.ereignisWartet = 'angehoerige';
     }
     if (a.knopf === 'beatmen' && r.hdm.an && !r.hdm.haendeWeg) r.hdm.pauseBis = jetzt + BEATMEN_PAUSE_MS;
-    if (a.knopf === 'weiterdruecken') { r.hdm.haendeWeg = false; r.hdm.letzter = jetzt; }
+    if (a.knopf === 'weiterdruecken') { r.hdm.haendeWeg = false; r.hdm.pauseBis = 0; r.hdm.letzter = jetzt; }
     const fertig = schrittFertig(st, g, sch, jetzt, plus);
     return { ok: true, ergebnis: 'richtig', plus, tempo, fertig, mini: mini ? mini.art : null };
   }
@@ -753,7 +753,7 @@ function miniFertig(st, g, id, a, jetzt) {
     const art = r.aktion.art;
     r.aktion = null;
     const sch = schritteFuer(r.nr, g)[r.schritt];
-    if (art === 'aed' && r.hdm.an) r.hdm.haendeWeg = true;     // AED analysiert: Hände weg!
+    if (art === 'aed' && r.hdm.an) { r.hdm.haendeWeg = true; r.hdm.pauseBis = 0; }     // AED analysiert: Hände weg!
     const name = st.personen[id] ? st.personen[id].name : 'Jemand';
     const info = art === 'notruf' ? namenErsetzen(rundeDaten(r.nr).notrufFertig, st, g, { X: name }) : null;
     const fertig = schrittFertig(st, g, sch, jetzt, fehler ? PUNKTE.miniFehler * fehler : 0, info);
@@ -788,6 +788,12 @@ function druckMelden(st, g, id, a, jetzt) {
   }
   h.letzter = jetzt;
   h.freq = zahl(a.freq, 300);
+  // Der AED sagt „Beginnen Sie sofort mit der Herzdruckmassage“: Auf der Druckfläche tippen zählt wie der Knopf „Sofort weiterdrücken“
+  if ((zahl(a.weiter, 1) || beruehrt) && h.haendeWeg && weiterDran(r, g)) {
+    r.frei[id] = jetzt + 1000;
+    const e = spielen(st, id, { typ: 'knopf', knopf: 'weiterdruecken' }, jetzt);
+    return { ok: true, ergebnis: 'drueck', geaendert: true, weiter: e.ergebnis === 'richtig', plus: e.plus, tempo: e.tempo };
+  }
   if (beruehrt && h.haendeWeg) {
     r.beruehrt += beruehrt;
     r.punkte.beruehrt = PUNKTE.beruehrt * r.beruehrt;
@@ -799,10 +805,17 @@ function druckMelden(st, g, id, a, jetzt) {
   return { ok: true, ergebnis: 'drueck', geaendert };
 }
 
+// Ist gerade „Sofort weiterdrücken“ dran (AED-Analyse vorbei)?
+function weiterDran(r, g) {
+  if (r.ereignis || r.aktion) return false;
+  const a = auftrag(r, g);
+  return !!(a && a.art === 'schritt' && a.knopf === 'weiterdruecken');
+}
+
 // Daten eines Handys für spielen() prüfen (Worker und Testseiten)
 export function aktionAusDaten(d) {
   const z = (w) => { const n = Number(w); return Number.isFinite(n) ? n : 0; };
-  return { typ: String(d.typ || '').slice(0, 20), knopf: String(d.knopf || '').slice(0, 30), n: z(d.n), imZiel: z(d.imZiel), pauseMs: z(d.pauseMs), beruehrt: z(d.beruehrt), freq: z(d.freq), fehler: z(d.fehler) };
+  return { typ: String(d.typ || '').slice(0, 20), knopf: String(d.knopf || '').slice(0, 30), n: z(d.n), imZiel: z(d.imZiel), pauseMs: z(d.pauseMs), beruehrt: z(d.beruehrt), weiter: z(d.weiter), freq: z(d.freq), fehler: z(d.fehler) };
 }
 
 /* ===================== Ansichten ===================== */
@@ -845,7 +858,7 @@ function rtFuerHandy(st, id, jetzt) {
     };
     // Herzdruckmassage: Nur das Handy der Person, die drückt, zeigt die Druckfläche
     const h = r.hdm;
-    aus.r.hdm = { an: h.an, ich: h.person === id, wer: h.person && st.personen[h.person] ? st.personen[h.person].name : null, haendeWeg: h.haendeWeg, pauseBis: h.pauseBis };
+    aus.r.hdm = { an: h.an, ich: h.person === id, wer: h.person && st.personen[h.person] ? st.personen[h.person].name : null, haendeWeg: h.haendeWeg, pauseBis: h.pauseBis, weiterErlaubt: h.haendeWeg && weiterDran(r, g) };
     // Mini-Aufgabe dieses Handys (Notruf, AED)
     const meine = r.aktion && r.aktion.id === id ? r.aktion : r.laufend[id] || null;
     aus.r.mini = meine ? { art: meine.art, seit: meine.seit } : null;

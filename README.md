@@ -123,7 +123,8 @@ Start: Teamleitung tippt „Ich leite!“, alle anderen „Verstanden!“. Die T
 (gelb: „Sagen Sie jetzt laut an“) oder selbst machen soll (grün: „Machen Sie das jetzt selbst“, Knopf markiert) – aber nicht, wer sonst zuständig ist. Alle anderen tippen erst „Verstanden“ (15 s offen), dann den Knopf.
 Aufgaben am Handy: 📞 Notruf = 112 tippen + Gespräch mit der Leitstelle (5 W, Pflegias Bd. 2 S. 822; das Team macht parallel weiter) ·
 ⚡ AED = 2 Elektroden an die richtigen Stellen (anterior-apikal, S. 814; das Team wartet) · 🫀 Drücken = wirklich im Takt tippen und laut zählen;
-während der AED-Analyse „Hände weg“ (Tippen kostet Punkte), beim Beatmen 6 s Pause erlaubt.
+während der AED-Analyse „Hände weg“ (Tippen kostet Punkte), beim Beatmen 6 s Pause erlaubt. Sagt der AED „Beginnen Sie sofort mit der
+Herzdruckmassage“, wird die Fläche grün (▶ Weiterdrücken): Tippen dort zählt wie der Knopf „Sofort weiterdrücken“.
 Wendungen: Angehörige kommen nach Beginn der Herzdruckmassage (eine freie Person betreut sie, S. 818) · Wechsel beim Drücken nach 40 s
 (im Spiel verkürzt, in echt alle 2 Minuten; eine freie Person übernimmt).
 Punkte: Aufgabe +10, schnell (≤ 5 s ab Ansage) +30 bzw. ≤ 10 s +15, guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,

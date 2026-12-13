@@ -80,6 +80,14 @@ function spieleDurch(n, falschEinmal) {
           if (falsch) { const vor = R.punkteSumme(g.r); const e1 = R.spielen(st, wer, { typ: 'knopf', knopf: falsch }, t); pruefe(e1.ergebnis === 'falsch' && R.punkteSumme(g.r) === vor + R.PUNKTE.falsch, 'falscher Knopf: −20 Punkte'); }
           fehlerGemacht = true;
         }
+        if (auf.knopf === 'weiterdruecken' && nr === 2) {
+          // Druckfläche statt Knopf: zählt wie „Sofort weiterdrücken“
+          pruefe(R.handyAnsicht(st, wer, t).rt.r.hdm.weiterErlaubt === true, 'Druckfläche zeigt „weiterdrücken“');
+          const vorB = g.r.punkte.beruehrt;
+          const ed = R.spielen(st, wer, { typ: 'drueck', n: 1, imZiel: 0, pauseMs: 0, beruehrt: 0, weiter: 1, freq: 0 }, t);
+          pruefe(ed.weiter === true && !g.r.hdm.haendeWeg && g.r.punkte.beruehrt === vorB, 'Tippen auf die Druckfläche = sofort weiterdrücken (ohne Abzug)');
+          continue;
+        }
         if (g.r.rollen[wer] !== 'L') R.spielen(st, wer, { typ: 'verstanden' }, t);
         const e = R.spielen(st, wer, { typ: 'knopf', knopf: auf.knopf }, t);
         pruefe(e.ergebnis === 'richtig', 'Schritt ' + auf.knopf + ' richtig (' + JSON.stringify(e) + ')');

@@ -511,9 +511,12 @@ function padStopp() {
 function padBericht() {
   const P = pad;
   if (!P || (!P.nSeit && !P.pauseMs && !P.beruehrt && Date.now() - P.letzterBericht < 2500)) return;
-  const d = { typ: 'drueck', n: P.nSeit, imZiel: P.imZielSeit, pauseMs: Math.round(P.pauseMs), beruehrt: P.beruehrt, freq: P.freq };
-  P.nSeit = 0; P.imZielSeit = 0; P.pauseMs = 0; P.beruehrt = 0; P.letzterBericht = Date.now();
-  T.senden('/spiel', Object.assign({ raum: s.raum, geraeteId: s.geraeteId }, d)).catch(() => {});
+  const d = { typ: 'drueck', n: P.nSeit, imZiel: P.imZielSeit, pauseMs: Math.round(P.pauseMs), beruehrt: P.beruehrt, weiter: P.weiter ? 1 : 0, freq: P.freq };
+  P.nSeit = 0; P.imZielSeit = 0; P.pauseMs = 0; P.beruehrt = 0; P.weiter = false; P.letzterBericht = Date.now();
+  T.senden('/spiel', Object.assign({ raum: s.raum, geraeteId: s.geraeteId }, d)).then((x) => {
+    const e = x && x.d;
+    if (e && e.weiter) { rtFeedback = { art: 'gut', bis: Date.now() + 1400, plus: e.plus, tempo: e.tempo }; if (s.modul === 'rt') rtZeigen(); }
+  }).catch(() => {});
 }
 function padHolen(r) {
   if (pad && pad.nr === r.nr) { padStand(r.hdm); return pad.el; }
@@ -546,8 +549,16 @@ function padStand(h) {
 function padZeichnen() {
   const P = pad;
   if (!P) return;
-  const rot = !!P.stand.haendeWeg, blau = !rot && padPause(P);
-  P.el.className = 'padbox' + (rot ? ' rot' : blau ? ' blau' : '');
+  const bereit = !!(P.stand.haendeWeg && P.stand.weiterErlaubt);
+  const rot = !!P.stand.haendeWeg && !bereit, blau = !rot && !bereit && padPause(P);
+  P.el.className = 'padbox' + (bereit ? ' bereit' : rot ? ' rot' : blau ? ' blau' : '');
+  if (bereit) {
+    P.titel.textContent = '⚡ Der AED ist fertig: Gleich geht es weiter!';
+    P.zahl.textContent = '▶'; P.sub.textContent = 'Weiterdrücken';
+    P.info.textContent = 'Sagt die Teamleitung „Sofort weiterdrücken!“? Dann tippen Sie hier.';
+    P.info.className = 'padinfo';
+    return;
+  }
   if (rot) {
     P.titel.textContent = '✋ Hände weg! Der AED analysiert.';
     P.zahl.textContent = '✋'; P.sub.textContent = 'Nicht berühren!';
@@ -573,7 +584,13 @@ function padTipp() {
   const P = pad;
   if (!P) return;
   const t = Date.now();
-  if (P.stand.haendeWeg) {
+  if (P.stand.haendeWeg && P.stand.weiterErlaubt) {
+    // AED fertig, „Sofort weiterdrücken“ ist dran: Tippen = weiterdrücken
+    P.weiter = true;
+    P.stand = Object.assign({}, P.stand, { haendeWeg: false, weiterErlaubt: false, pauseBis: 0 });
+    P.aktivSeit = t; P.intervalle = []; P.letzterTipp = 0;
+    padBericht();
+  } else if (P.stand.haendeWeg) {
     if (t - P.beruehrtUm > 2000) { P.beruehrt++; P.beruehrtUm = t; vibrieren([120, 60, 120]); P.el.classList.add('blitz-schlecht'); setTimeout(() => P.el.classList.remove('blitz-schlecht'), 600); padBericht(); }
     return;
   }
