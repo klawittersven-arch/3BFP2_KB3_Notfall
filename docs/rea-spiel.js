@@ -106,7 +106,7 @@ function notrufGespraech(o) {
     { frage: '„Notruf 112, Feuerwehr und Rettungsdienst. Wo genau ist der Notfall?“', antworten: o.wo },
     { frage: '„Was ist passiert?“', antworten: o.was },
     { frage: '„Wie viele Personen sind betroffen?“', antworten: o.wieviele },
-    { frage: '„Welche Verletzungen sehen Sie?“', antworten: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Starke Blutung am Kopf. Wir legen einen Verband an.', 'Das weiß ich nicht. Das soll der Notarzt ansehen.'] },
+    { frage: '„Welche Verletzungen sehen Sie?“', antworten: o.verletzungen || ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Starke Blutung am Kopf. Wir legen einen Verband an.', 'Das weiß ich nicht. Das soll der Notarzt ansehen.'] },
     { frage: '„' + o.unterwegs + '“ – Was machen Sie jetzt?', antworten: ['Ich warte, ob die Leitstelle noch Fragen hat.', o.auflegen1, o.auflegen2] },
   ];
 }
@@ -121,11 +121,13 @@ export const RUNDEN = [
     schluss: 'Der Notarzt übernimmt. Jetzt kommt die Übergabe – auf Ihrem Arbeitsblatt.',
     angehoerige: { vorher: 'Wendung: Die Tochter von Frau Maler kommt ins Zimmer. Sie weint und ruft: „Mama!“', info: '{X} bleibt bei der Tochter, erklärt ihr ruhig, was passiert, und betreut sie.' },
     notrufFertig: '{X}: Der Notruf ist abgesetzt. Rettungsdienst und Notarzt sind unterwegs.',
+    // Runde 1 ist sehr einfach: Die falschen Antworten passen zu einem ganz anderen Notfall oder gar nicht zu einem Notruf.
     notruf: notrufGespraech({
-      wo: ['Pflegeheim Sonnenhalde, Wohnbereich 2, Zimmer von Frau Maler.', 'Bei uns im Heim! Bitte kommen Sie ganz schnell zu uns!', 'Frau Maler, 71 Jahre alt, sie wohnt hier bei uns im Heim.'],
-      was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Eine Bewohnerin ist umgefallen. Mehr wissen wir nicht.', 'Eine Bewohnerin hat Fieber und ist heute sehr müde.'],
-      wieviele: ['Eine Person ist betroffen: Frau Maler, 71 Jahre.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.', 'Zwei Personen: Frau Maler und ihre Zimmernachbarin.'],
-      unterwegs: 'Rettungsdienst und Notarzt sind unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück ins Zimmer.', auflegen2: 'Ich lege auf und rufe schnell die Tochter an.',
+      wo: ['Pflegeheim Sonnenhalde, Wohnbereich 2, Zimmer von Frau Maler.', 'Im Fußballstadion, Block C, ganz oben auf der Tribüne.', 'Am Badesee, direkt neben dem Eiscafé.'],
+      was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Mein Fahrrad ist weg. Ich glaube, es wurde gestohlen.', 'Mein Hund ist weggelaufen und kommt nicht zurück.'],
+      wieviele: ['Eine Person ist betroffen: Frau Maler, 71 Jahre.', 'Ein ganzer Schulbus mit 40 Kindern.', 'Niemand. Ich wollte nur fragen, wie spät es ist.'],
+      verletzungen: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Mein Auto hat einen platten Reifen.', 'Mein Handy-Display ist kaputt.'],
+      unterwegs: 'Rettungsdienst und Notarzt sind unterwegs.', auflegen1: 'Ich lege auf und bestelle mir eine Pizza.', auflegen2: 'Ich lege auf und mache erst einmal Pause.',
     }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Frau Maler reagiert nicht.' },

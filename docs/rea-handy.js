@@ -611,11 +611,13 @@ function miniSenden() {
   T.senden('/spiel', { raum: s.raum, geraeteId: s.geraeteId, typ: 'fertig', fehler: mini.fehler }).then(() => rtZeigen()).catch(() => { mini.gesendet = false; });
 }
 
+// Grüner Hörer zum Anrufen (das rote Telefon-Emoji sieht aus wie Auflegen)
+const HOERER_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="#fff" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
 function notrufBauen(r) {
   const M = mini;
   const fragen = (RUNDEN[r.nr - 1] || RUNDEN[0]).notruf;
   const box = el('div', { class: 'mini' });
-  box.appendChild(el('div', { class: 'minititel', text: '📞 Notruf absetzen' }));
+  box.appendChild(el('div', { class: 'minititel', text: 'Notruf 112 absetzen' }));
   const inhalt = el('div');
   box.appendChild(inhalt);
   let nummer = '';
@@ -627,11 +629,13 @@ function notrufBauen(r) {
     if (meldung) inhalt.appendChild(el('div', { class: 'rueck schlecht', text: meldung }));
     const feld = el('div', { class: 'ziffern' });
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach((z) => {
-      if (z === '✓') { feld.appendChild(el('button', { class: 'anrufen', text: '📞', onclick: anrufen })); return; }
+      if (z === '✓') { const k = el('button', { class: 'anrufen', 'aria-label': 'Anrufen', onclick: anrufen }); k.innerHTML = HOERER_SVG; feld.appendChild(k); return; }
       feld.appendChild(el('button', { text: z, onclick: () => { nummer = z === '⌫' ? nummer.slice(0, -1) : (nummer + z).slice(0, 6); anzeige.textContent = nummer || ' '; } }));
     });
     inhalt.appendChild(feld);
-    inhalt.appendChild(el('button', { class: 'gross', style: 'margin-top:10px', text: '📞 Anrufen', onclick: anrufen }));
+    const gross = el('button', { class: 'gross anrufen-gross', style: 'margin-top:10px', onclick: anrufen });
+    gross.innerHTML = HOERER_SVG + '<span>Anrufen</span>';
+    inhalt.appendChild(gross);
   }
   function anrufen() {
     if (nummer === '112') { gespraech(0, null); return; }
