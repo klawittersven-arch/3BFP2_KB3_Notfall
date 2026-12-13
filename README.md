@@ -138,6 +138,8 @@ Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf
 Runde 2 „Fortgeschritten“ = 3 Knöpfe (nächste eigene Aufgaben + mindestens 1 falscher), Angehörige, Notruf parallel · Runde 3 „Profi“ = 6 Knöpfe (mindestens 2 falsche, im 2er-Raster), Angehörige + Wechsel.
 Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
 AED: Die 2 Stellen sind rot markiert.
+Nach Runde 3 erscheint am Beamer „🏆 Siegerehrung starten“: Die Top 5 werden von Platz 5 bis 1 enthüllt (Trommelwirbel, Fanfare, Konfetti
+für Platz 1, „⏭ Schneller“ möglich), danach „📊 Zur Rangliste“.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
 Runde 3 Frau Lutz im Bad (Schock).
 

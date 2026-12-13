@@ -338,6 +338,14 @@ function rtSeite(st) {
   buehne.appendChild(kopf);
   // Vor Runde 1 und in der Proberunde: So geht's (die Schleife)
   if (!aktiv || nr === 0) buehne.appendChild(schleifeBeamer());
+  // Nach der letzten Runde: großer Knopf zur Siegerehrung
+  const letzteFertig = nr === RUNDEN.length && rt.gruppen.every((g) => !g.r || g.r.ende) && (rt.laeuft || rt.rangliste.some((z) => z.je[RUNDEN.length]));
+  if (letzteFertig) {
+    buehne.appendChild(el('div', { class: 'ehrung-start' }, [
+      el('p', { text: 'Alle 3 Runden sind geschafft!' }),
+      el('button', { class: 'gross ehrung-knopf', text: '🏆 Siegerehrung starten', onclick: () => { if (rt.laeuft) lehrer({ typ: 'stopp' }); siegerehrung(); } }),
+    ]));
+  }
   const knoepfe = el('div', { class: 'reihe' });
   if (!rt.laeuft) {
     if (!aktiv) knoepfe.appendChild(el('button', { text: '🎲 Neu auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
@@ -398,6 +406,97 @@ function rtSeite(st) {
   }, 500);
 }
 
+/* ---------- Siegerehrung (nach Runde 3): Top 5 nacheinander, mit Trommelwirbel und Fanfare ---------- */
+let ehrung = null;
+function audio() {
+  try { if (!ton.ctx) ton.ctx = new (window.AudioContext || window.webkitAudioContext)(); ton.ctx.resume(); return ton.ctx; } catch (e) { return null; }
+}
+function trommelwirbel(sek) {
+  const ctx = audio(); if (!ctx || b.stumm) return;
+  const len = Math.floor(ctx.sampleRate * 0.04), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const t0 = ctx.currentTime + 0.05;
+  for (let t = 0; t < sek; t += 0.045) {
+    const q = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    q.buffer = buf; f.type = 'bandpass'; f.frequency.value = 900; g.gain.value = 0.15 + 0.45 * (t / sek);
+    q.connect(f); f.connect(g); g.connect(ctx.destination); q.start(t0 + t);
+  }
+}
+function tusch(gross) {
+  const ctx = audio(); if (!ctx || b.stumm) return;
+  const noten = gross ? [[523, 0, 0.18], [659, 0.18, 0.18], [784, 0.36, 0.18], [1047, 0.54, 0.7], [784, 0.54, 0.7], [659, 0.54, 0.7]] : [[523, 0, 0.35], [659, 0, 0.35], [784, 0, 0.35]];
+  const t0 = ctx.currentTime + 0.03;
+  for (const [hz, ab, dauer] of noten) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t0 + ab); g.gain.exponentialRampToValueAtTime(0.35, t0 + ab + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + ab + dauer);
+    o.connect(g); g.connect(ctx.destination); o.start(t0 + ab); o.stop(t0 + ab + dauer + 0.05);
+  }
+}
+function siegerehrung() {
+  if (ehrung) ehrungEnde();
+  const box = el('div', { class: 'ehrung' });
+  const titel = el('h1', { text: '🏆 Siegerehrung – Rea-Team' });
+  const spannung = el('div', { class: 'ehrung-spannung' });
+  const liste = el('div', { class: 'ehrung-liste' });
+  const unten = el('div', { class: 'ehrung-unten' });
+  box.append(titel, spannung, liste, unten);
+  document.body.appendChild(box);
+  ehrung = { box, timer: [] };
+  unten.appendChild(el('button', { text: '⏭ Schneller', onclick: () => { ehrung.schnell = true; } }));
+  unten.appendChild(el('button', { text: '✕ Schließen', onclick: ehrungEnde }));
+  const st = b.stand, rt = st && st.rt;
+  const n = namen(st);
+  const plaetze = rt ? rt.rangliste.slice(0, 5).map((z, i) => ({ z, i, g: rt.gruppen.find((x) => x.id === z.id) })).filter((x) => x.g) : [];
+  const warte = (ms) => new Promise((ok) => { const t = setTimeout(ok, ehrung && ehrung.schnell ? Math.min(ms, 400) : ms); ehrung.timer.push(t); });
+  (async () => {
+    spannung.textContent = 'Wer war das beste Rettungsteam?';
+    await warte(2500);
+    for (let k = plaetze.length - 1; k >= 0; k--) {
+      if (!ehrung) return;
+      const p = plaetze[k];
+      spannung.textContent = k === 0 ? '🥁 Und der Sieg geht an …' : '🥁 Platz ' + (k + 1) + ' …';
+      trommelwirbel(k === 0 ? 3 : 1.8);
+      await warte(k === 0 ? 3200 : 2000);
+      if (!ehrung) return;
+      const karte = el('div', { class: 'ehrung-karte' + (k === 0 ? ' sieger' : ''), style: 'border-color:' + p.g.farbe }, [
+        el('div', { class: 'e-platz', text: (PLATZ[k] || '') + ' Platz ' + (k + 1) }),
+        el('div', { class: 'e-team', style: 'color:' + p.g.farbe, text: (p.g.emoji || '') + ' ' + (p.g.name || 'Gruppe ' + p.g.id) }),
+        el('div', { class: 'e-namen', text: p.g.mitglieder.map((m) => n[m] || '?').join(' · ') }),
+        el('div', { class: 'e-punkte', text: '⭐ ' + p.z.punkte + ' Punkte' }),
+      ]);
+      liste.prepend(karte);
+      spannung.textContent = '';
+      tusch(k === 0);
+      if (k === 0) konfetti(box);
+      await warte(k === 0 ? 1500 : 1800);
+    }
+    if (!ehrung) return;
+    spannung.textContent = plaetze.length ? 'Herzlichen Glückwunsch an alle Teams! 👏' : 'Noch keine Ergebnisse.';
+    unten.innerHTML = '';
+    unten.appendChild(el('button', { class: 'gross', style: 'margin:0', text: '📊 Zur Rangliste (alle Teams)', onclick: () => { ehrungEnde(); phase('rtergebnis'); } }));
+    unten.appendChild(el('button', { text: '✕ Schließen', onclick: ehrungEnde }));
+  })();
+}
+function ehrungEnde() {
+  if (!ehrung) return;
+  ehrung.timer.forEach(clearTimeout);
+  ehrung.box.remove();
+  ehrung = null;
+}
+function konfetti(box) {
+  const farben = ['#C0392B', '#2E75B6', '#E0A800', '#2E8B57', '#8E44AD', '#16A085'];
+  for (let i = 0; i < 120; i++) {
+    const c = el('span', { class: 'konfetti' });
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = farben[i % farben.length];
+    c.style.animationDelay = (Math.random() * 1.2) + 's';
+    c.style.animationDuration = (2.5 + Math.random() * 2) + 's';
+    c.style.transform = 'rotate(' + Math.round(Math.random() * 360) + 'deg)';
+    box.appendChild(c);
+  }
+}
+
 function rangSeite(st) {
   const rt = st.rt;
   buehne.appendChild(el('h1', { text: '🏆 Rea-Team – Rangliste' }));
@@ -433,5 +532,5 @@ function o2Seite(st) {
   if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: O2_NAMEN[k] || k }), el('b', { text: zaehl[k] + '×' })])))));
 }
 
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menue.hidden = true; if (e.key === 'q' || e.key === 'Q') qrGross(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { menue.hidden = true; ehrungEnde(); } if (e.key === 'q' || e.key === 'Q') qrGross(); });
 start();

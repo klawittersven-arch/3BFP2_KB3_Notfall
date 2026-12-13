@@ -55,3 +55,43 @@
 .schleife-schritt span{font-size:15px;color:#33475B}
 .schleife-pfeil{align-self:center;font-size:28px;color:#2E75B6}
 .schleife-leitung{margin-top:8px;text-align:center;font-size:17px;font-weight:700;color:#1F4E78}
+/* Siegerehrung */
+.ehrung-start{text-align:center;margin:6px 0 14px;padding:14px;border-radius:18px;background:#FFF4CC;border:3px solid #E0A800}
+.ehrung-start p{font-size:24px;font-weight:800;margin:0 0 8px;color:#7F6000}
+.ehrung-knopf{font-size:32px !important;padding:18px 36px !important;background:#E0A800 !important;color:#1E2B33 !important}
+.ehrung{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 20%,#24476B 0%,#0F2236 70%);color:#fff;display:flex;flex-direction:column;align-items:center;padding:28px 40px;overflow:hidden;font-family:inherit}
+.ehrung h1{font-size:54px;margin:0 0 6px;color:#FFD966;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.ehrung-spannung{font-size:40px;font-weight:800;min-height:56px;margin:6px 0 14px;animation:puls 1s ease-in-out infinite}
+@keyframes puls{0%,100%{opacity:1}50%{opacity:.55}}
+.ehrung-liste{display:flex;flex-direction:column;gap:12px;width:min(1100px,92vw)}
+.ehrung-karte{display:grid;grid-template-columns:230px 1fr auto;align-items:center;gap:6px 18px;background:#fff;color:#1E2B33;border-radius:18px;border-left:14px solid;padding:12px 22px;animation:rein .6s ease-out}
+.ehrung-karte .e-platz{font-size:30px;font-weight:800;grid-row:span 2}
+.ehrung-karte .e-team{font-size:32px;font-weight:800}
+.ehrung-karte .e-namen{font-size:20px;color:#33475B;grid-column:2}
+.ehrung-karte .e-punkte{font-size:30px;font-weight:800;color:#7F6000;grid-row:1 / span 2;grid-column:3}
+.ehrung-karte.sieger{transform:scale(1.06);background:#FFF4CC;box-shadow:0 0 0 6px #FFD966,0 10px 40px rgba(255,217,102,.6)}
+.ehrung-karte.sieger .e-platz{font-size:40px}
+.ehrung-karte.sieger .e-team{font-size:42px}
+@keyframes rein{from{opacity:0;transform:translateY(-30px) scale(.9)}to{opacity:1;transform:none}}
+.ehrung-karte.sieger{animation:reinSieger .9s cubic-bezier(.2,1.6,.4,1)}
+@keyframes reinSieger{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1.06)}}
+.ehrung-unten{position:absolute;bottom:24px;display:flex;gap:12px}
+.ehrung-unten button{font-size:20px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:rgba(255,255,255,.18);color:#fff}
+.ehrung-unten button.gross{background:#FFD966;color:#1E2B33;font-size:28px;padding:16px 30px}
+.konfetti{position:absolute;top:-20px;width:12px;height:18px;border-radius:2px;animation:fallen linear forwards;pointer-events:none}
+@keyframes fallen{to{top:105vh;transform:rotate(720deg)}}
+/* Siegerehrung: kompakt, damit 5 Teams und die Knöpfe auch auf 1366 × 768 passen */
+.ehrung{padding:18px 32px 16px}
+.ehrung h1{font-size:44px}
+.ehrung-spannung{font-size:32px;min-height:44px;margin:2px 0 10px}
+.ehrung-liste{gap:8px}
+.ehrung-karte{padding:7px 18px;grid-template-columns:190px 1fr auto}
+.ehrung-karte .e-platz{font-size:24px}
+.ehrung-karte .e-team{font-size:26px}
+.ehrung-karte .e-namen{font-size:16px}
+.ehrung-karte .e-punkte{font-size:24px}
+.ehrung-karte.sieger{margin:6px 0}
+.ehrung-karte.sieger .e-platz{font-size:32px}
+.ehrung-karte.sieger .e-team{font-size:34px}
+.ehrung-unten{position:static;margin-top:auto;padding-top:10px}
+.ehrung-unten button.gross{font-size:24px;padding:12px 26px}
