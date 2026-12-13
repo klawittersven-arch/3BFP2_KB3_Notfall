@@ -132,6 +132,7 @@ Proberunde (vor Runde 1, Knopf „🧪 Proberunde vorbereiten“, zählt nicht f
 (Teamleitung: Ansprechen · 112 nur wählen · AED holen · 10-mal im Takt drücken). Nach 6 s zeigt das Handy der zuständigen Person
 „Die Teamleitung meint Sie!“ und lässt erst „Verstanden“, dann den Knopf leuchten; falsch tippen kostet schon −20. Beamer und Handys
 zeigen vorher die Schleife „So geht’s“: Zuhören → Mein Knopf? → „Verstanden!“ → Knopf tippen → wieder zuhören.
+Notruf-Gespräch: Runde 1 falsche Antworten aus ganz anderen Zusammenhängen, Runde 2 passend zum Pflegeheim, aber klar gegen den Fall, Runde 3 glaubwürdig.
 Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
 Runde 2 „Fortgeschritten“ = alle eigenen Knöpfe der Runde + 2 falsche, Angehörige, Notruf parallel · Runde 3 „Profi“ = alle Knöpfe der Rolle, Angehörige + Wechsel.
 AED: Die 2 Stellen sind rot markiert. Teamleitung: Ist eine Aufgabe ihre eigene, kommt nach 15 s der Hinweis „Das ist Ihre eigene Aufgabe“.

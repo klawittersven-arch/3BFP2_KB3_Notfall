@@ -153,10 +153,13 @@ export const RUNDEN = [
     schluss: 'Der Rettungsdienst übernimmt Herrn Brenner.',
     angehoerige: { vorher: 'Wendung: Die Ehefrau von Herrn Brenner ist zu Besuch. Sie steht neben ihm und weint laut.', info: '{X} kümmert sich um Frau Brenner und erklärt ihr ruhig, was passiert.' },
     notrufFertig: '{X}: Der Notruf ist abgesetzt. Der Rettungsdienst ist unterwegs.',
+    // Runde 2 ist die Zwischenstufe: Die falschen Antworten passen zum Pflegeheim, widersprechen aber klar dem Fall
+    // (Herr Brenner liegt im Speisesaal auf dem Boden und reagiert nicht).
     notruf: notrufGespraech({
-      wo: ['Pflegeheim Sonnenhalde, im Speisesaal im Erdgeschoss.', 'Bei uns im Heim! Bitte kommen Sie ganz schnell zu uns!', 'Herr Brenner, 84 Jahre alt, er wohnt hier bei uns.'],
-      was: ['Ein Bewohner ist bewusstlos und reagiert nicht.', 'Ein Bewohner hat sich beim Essen verschluckt, glaube ich.', 'Ein Bewohner ist vom Stuhl gefallen. Mehr wissen wir nicht.'],
-      wieviele: ['Eine Person ist betroffen: Herr Brenner, 84 Jahre.', 'Viele Bewohner, alle im Speisesaal sind erschrocken.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.'],
+      wo: ['Pflegeheim Sonnenhalde, im Speisesaal im Erdgeschoss.', 'Pflegeheim Sonnenhalde, im Garten hinter dem Haus.', 'Pflegeheim Sonnenhalde, im Bad von Herrn Brenner.'],
+      was: ['Ein Bewohner ist bewusstlos und reagiert nicht.', 'Ein Bewohner hat sich verschluckt und hustet kräftig.', 'Ein Bewohner hat Bauchweh und möchte sich hinlegen.'],
+      wieviele: ['Eine Person ist betroffen: Herr Brenner, 84 Jahre.', 'Drei Bewohner sind gleichzeitig vom Stuhl gefallen.', 'Alle Bewohner im Speisesaal sind plötzlich krank.'],
+      verletzungen: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Er hat sich das Knie gestoßen und sitzt wieder am Tisch.', 'Er hat sich den Finger geklemmt und schimpft laut.'],
       unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück in den Speisesaal.', auflegen2: 'Ich lege auf und rufe schnell seine Ehefrau an.',
     }),
     schritte: [
