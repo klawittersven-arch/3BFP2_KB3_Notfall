@@ -838,6 +838,13 @@ function rtZeigen() {
     ]));
     return;
   }
+  // Ein Bot spielt gerade dieses Handy (Person war ausgefallen)
+  if (r.botSpielt && !r.ende) {
+    app.appendChild(kopf);
+    app.appendChild(el('section', { class: 'karte mitte' }, [el('div', { class: 'gross-emoji', text: '🤖' }), el('h2', { text: 'Ein Bot spielt gerade für Sie' }),
+      el('p', { text: 'Sie wollen wieder mitspielen? Sagen Sie der Lehrkraft Bescheid. Sie tippt am Beamer auf 🙋.' })]));
+    return;
+  }
   // Start: „Ich leite!“ – „Verstanden!“
   if (r.angetreten === false) {
     const box = el('section', { class: 'karte mitte' });

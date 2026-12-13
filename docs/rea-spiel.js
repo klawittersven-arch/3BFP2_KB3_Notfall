@@ -222,7 +222,7 @@ export const PROBE = {
     { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an.' },
     { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
     { rolle: 'H', knopf: 'begleiten', nurMitH: true, info: '{H} begleitet die anderen Bewohnerinnen und Bewohner aus dem Raum.' },
-    { rolle: 'D', knopf: 'hdm_start', info: '{D} hat 10-mal im Takt gedrückt. Die Proberunde ist geschafft!' },
+    { rolle: 'D', knopf: 'hdm_start', beginn: '{D} beginnt mit der Herzdruckmassage: 10-mal im Takt drücken!', info: '{D} hat 10-mal im Takt gedrückt. Die Proberunde ist geschafft!' },
   ],
 };
 export const PROBE_HILFE_MS = 6000;       // Proberunde: nach so vielen Sekunden zeigt das Handy, wer gemeint ist
@@ -362,7 +362,8 @@ export function gruppenGroessen(n) {
 }
 
 export function einteilen(st, ids) {
-  const reihe = mischen(ids);
+  for (const id of Object.keys(st.personen)) if (st.personen[id].bot === 'fuell') delete st.personen[id];
+  const reihe = mischen(ids.filter((id) => st.personen[id]));
   const groessen = gruppenGroessen(reihe.length);
   const gruppen = [];
   let pos = 0;
@@ -397,11 +398,13 @@ export function verschieben(st, id) {
 }
 
 // Rollen für eine Gruppe: Teamleitung zufällig, möglichst jemand, der noch nicht geleitet hat.
-function rollenVerteilen(g) {
+function rollenVerteilen(g, istBot = () => false) {
   const m = g.mitglieder.slice();
   if (!m.length) return null;
-  const nochNicht = m.filter((x) => !g.leitungen.includes(x));
-  const leitung = (nochNicht.length ? nochNicht : m)[zufall((nochNicht.length ? nochNicht : m).length)];
+  const menschen = m.filter((x) => !istBot(x));
+  const nochNicht = (menschen.length ? menschen : m).filter((x) => !g.leitungen.includes(x));
+  const pool = nochNicht.length ? nochNicht : (menschen.length ? menschen : m);
+  const leitung = pool[zufall(pool.length)];
   g.leitungen.push(leitung);
   const rest = mischen(m.filter((x) => x !== leitung));
   const rollen = { [leitung]: 'L' };
@@ -468,7 +471,7 @@ export function rundeVorbereiten(st, nr) {
   if (!st.rt || !Number.isInteger(nr) || nr < 0 || nr > RUNDEN.length) return false;
   st.rt.runde = nr; st.rt.laeuft = false; st.rt.startUm = null; st.rt.vorbereitet = true;
   for (const g of st.rt.gruppen) {
-    const v = rollenVerteilen(g);
+    const v = rollenVerteilen(g, (x) => istBot(st, x));
     if (!v) { g.r = null; continue; }
     const knoepfe = {};
     for (const id of Object.keys(v.rollen)) knoepfe[id] = knoepfeStufe(nr, g, id, v.rollen);
@@ -685,7 +688,7 @@ export function spielen(st, id, a, jetzt) {
   // Start jeder Runde: Teamleitung sagt „Ich leite!“, alle anderen „Verstanden!“ – erst dann geht es los
   if (r.angetreten === false) {
     if (a.typ === 'ichleite' && rolle === 'L') {
-      if (!r.ichLeite) { r.ichLeite = true; r.meldungen.push({ text: name + ': „Ich leite!“', art: 'wendung' }); }
+      if (!r.ichLeite) { r.ichLeite = true; r.ichLeiteUm = jetzt; r.meldungen.push({ text: name + ': „Ich leite!“', art: 'wendung' }); }
     } else if (a.typ === 'verstanden' && rolle !== 'L') {
       if (!r.ichLeite) return { ok: true, ergebnis: 'warten' };
       if (!r.bestaetigt[id]) { r.bestaetigt[id] = true; r.meldungen.push({ text: name + ': „Verstanden!“', art: 'ok' }); }
@@ -828,6 +831,104 @@ function weiterDran(r, g) {
   return !!(a && a.art === 'schritt' && a.knopf === 'weiterdruecken');
 }
 
+/* ===================== Bots =====================
+ * Ein Bot spielt ein Handy, wie ein Mensch es täte – nur mit Verzögerung (etwa 2,5 bis 5 Sekunden):
+ *   „Ergänzung“ (bot: 'fuell'): Die Lehrkraft füllt ein Team mit weniger als 4 Personen auf (Knopf „🤖 Bot dazu“).
+ *   „Ersatz“ (bot: 'ersatz'): Ein Bot übernimmt das Handy einer Person, die ausfällt (Akku leer, muss gehen …).
+ * Bots sind nie Teamleitung, solange ein Mensch im Team ist. Ist die Teamleitung ausgefallen, sagt der Bot die Aufgaben
+ * auf den Handys des Teams an („🤖 …: „112 anrufen!““). Was ein Bot sagt, erscheint auf den Handys, denn er kann nicht sprechen.
+ * Die Beamer-Seite stößt die Bots jede Sekunde an (Lehrkraft-Aktion „bots“). */
+const BOT_NAMEN = ['Robo', 'Rita', 'Rudi', 'Rosa', 'Rolf', 'Ronja', 'Ralf', 'Rieke'];
+export function istBot(st, id) { return !!(st.personen[id] && st.personen[id].bot); }
+function botVerzug(text, min, spanne) { let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0; return min + (h % spanne); }
+
+export function botDazu(st, gruppenId, jetzt) {
+  if (!st.rt || st.rt.laeuft) return false;
+  const g = st.rt.gruppen.find((x) => x.id === gruppenId);
+  if (!g || g.mitglieder.length >= 4) return false;
+  const vergeben = new Set(Object.values(st.personen).map((p) => p.name));
+  const name = (BOT_NAMEN.find((n) => !vergeben.has(n + ' 🤖')) || 'Bot' + Object.keys(st.personen).length) + ' 🤖';
+  const id = 'bot' + Math.random().toString(36).slice(2, 12);
+  st.personen[id] = { name, um: jetzt, bot: 'fuell' };
+  g.mitglieder.push(id);
+  if (st.rt.vorbereitet) rundeVorbereiten(st, st.rt.runde);   // Rollen neu verteilen
+  return true;
+}
+function botWeg(st, id) {
+  const p = st.personen[id];
+  if (!p || p.bot !== 'fuell' || !st.rt || st.rt.laeuft) return false;
+  delete st.personen[id];
+  for (const g of st.rt.gruppen) g.mitglieder = g.mitglieder.filter((m) => m !== id);
+  if (st.rt.vorbereitet) rundeVorbereiten(st, st.rt.runde);
+  return true;
+}
+function botUmschalten(st, id, an) {
+  const p = st.personen[id];
+  if (!p || p.bot === 'fuell') return false;
+  if (an) p.bot = 'ersatz'; else delete p.bot;
+  return true;
+}
+
+// Alle fälligen Bot-Züge ausführen. Rückgabe: true, wenn sich etwas geändert hat.
+export function botZug(st, jetzt) {
+  if (!st.rt || !st.rt.laeuft) return false;
+  let geaendert = false;
+  for (const g of st.rt.gruppen) {
+    const r = g.r;
+    if (!r || r.start == null || r.ende) continue;
+    const bot = (id) => istBot(st, id);
+    const bots = g.mitglieder.filter(bot);
+    if (!bots.length) continue;
+    const name = (id) => (st.personen[id] ? st.personen[id].name : 'Bot');
+    const sag = (id, text) => melden2(r, '🤖 ' + name(id).replace(/ 🤖$/, '') + ': „' + text + '“', 'ok');
+    // Start: „Ich leite!“ – „Verstanden!“
+    if (r.angetreten === false) {
+      for (const b of bots) {
+        if (r.rollen[b] === 'L' && !r.ichLeite && jetzt - r.start >= botVerzug(b + 'il', 2000, 2000)) { spielen(st, b, { typ: 'ichleite' }, jetzt); geaendert = true; }
+        else if (r.rollen[b] !== 'L' && r.ichLeite && !r.bestaetigt[b] && jetzt - (r.ichLeiteUm || r.start) >= botVerzug(b + 'vs', 1500, 2000)) { spielen(st, b, { typ: 'verstanden' }, jetzt); geaendert = true; }
+      }
+      continue;
+    }
+    // Mini-Aufgaben eines Bots: nach angemessener Zeit fertig
+    if (r.aktion && bot(r.aktion.id)) {
+      const dauer = r.aktion.art === 'aed' ? 7000 : r.aktion.art === 'takt' ? 6000 : 12000;
+      if (jetzt - r.aktion.seit >= dauer) { spielen(st, r.aktion.id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+    }
+    for (const id of Object.keys(r.laufend)) if (bot(id) && jetzt - r.laufend[id].seit >= 12000) { spielen(st, id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+    if (r.ende) continue;
+    // Drücken: Bot drückt gleichmäßig im Takt
+    const h = r.hdm;
+    if (h.an && bot(h.person) && !h.haendeWeg && jetzt - (h.letzter || 0) >= 3000) {
+      const e = spielen(st, h.person, { typ: 'drueck', n: 5, imZiel: 5, pauseMs: 0, beruehrt: 0, freq: 110 }, jetzt);
+      if (e.geaendert) geaendert = true;
+    }
+    if (r.aktion) continue;
+    const a = auftrag(r, g);
+    if (!a) continue;
+    const key = a.art === 'ereignis' ? 'e' + a.seit : 's' + r.schritt + ':' + a.seit;
+    // Teamleitung ist ein Bot: Ansage auf den Handys
+    if (bot(r.leitung) && !zustaendig(r, g, r.leitung, a) && r.botAnsage !== key && jetzt - a.seit >= botVerzug(key, 1500, 1000)) {
+      r.botAnsage = key;
+      sag(r.leitung, (KNOEPFE[a.knopf].text.startsWith('„') ? KNOEPFE[a.knopf].text : KNOEPFE[a.knopf].text) + '!');
+      geaendert = true;
+    }
+    // Wer ist dran? Bei Ereignissen haben Menschen Vorrang; ein Bot springt erst später ein.
+    let wer = null, ab = 0;
+    if (a.art === 'ereignis') {
+      const kand = ereignisKandidaten(r, g).filter(bot);
+      if (kand.length) { wer = kand[0]; ab = botVerzug(key + wer, 7000, 3000); }
+    } else {
+      const p = a.rolle === 'P' ? h.person : personFuerRolle(r.rollen, a.rolle);
+      if (bot(p)) { wer = p; ab = botVerzug(key + wer, 2500, 2500) + (bot(r.leitung) ? 2000 : 0); }
+    }
+    if (!wer || jetzt - a.seit < ab) continue;
+    if (r.rollen[wer] !== 'L') { spielen(st, wer, { typ: 'verstanden' }, jetzt); sag(wer, 'Verstanden!'); }
+    spielen(st, wer, { typ: 'knopf', knopf: a.knopf }, jetzt);
+    geaendert = true;
+  }
+  return geaendert;
+}
+
 // Daten eines Handys für spielen() prüfen (Worker und Testseiten)
 export function aktionAusDaten(d) {
   const z = (w) => { const n = Number(w); return Number.isFinite(n) ? n : 0; };
@@ -867,7 +968,7 @@ function rtFuerHandy(st, id, jetzt) {
       team: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?', rolle: r.rollen[m] })),
       knoepfe: knoepfeAnzeigen(r, g, id).map((k) => ({ k, text: KNOEPFE[k].text })),
       stufe: { nr: r.nr, name: (STUFEN[r.nr] || STUFEN[3]).name, text: (STUFEN[r.nr] || STUFEN[3]).text, nurNaechster: !!(STUFEN[r.nr] || {}).nurNaechster, probe: !!(STUFEN[r.nr] || {}).probe, notrufKurz: !!(STUFEN[r.nr] || {}).notrufKurz },
-      frei: r.frei[id] || 0, start: r.start, ende: r.ende, punkte: punkteSumme(r), schritt: r.schritt, gesamt: schritte.length,
+      frei: r.frei[id] || 0, start: r.start, ende: r.ende, punkte: punkteSumme(r), schritt: r.schritt, gesamt: schritte.length, botSpielt: istBot(st, id),
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
       offen: r.angetreten === false ? nochOffen(g).map((m) => (st.personen[m] ? st.personen[m].name : '?')) : [],
@@ -908,7 +1009,7 @@ export function handyAnsicht(st, id, jetzt) {
 export function beamerAnsicht(st, jetzt, online) {
   const personen = Object.keys(st.personen).map((id) => {
     const p = st.personen[id];
-    return { id, name: p.name, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false };
+    return { id, name: p.name, bot: p.bot || null, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false };
   });
   let rt = null;
   if (st.rt) {
@@ -954,6 +1055,11 @@ export function lehrer(st, m, jetzt) {
     case 'stopp': return rundeBeenden(st, jetzt);
     case 'medaille': { const p = st.personen[String(m.id || '')]; if (!p) return false; p.keineMedaille = !!m.keine; return true; }
     case 'entfernen': return entfernen(st, String(m.id || ''), jetzt);
+    case 'botDazu': return botDazu(st, String(m.id || ''), jetzt);
+    case 'botWeg': return botWeg(st, String(m.id || ''));
+    case 'botAn': return botUmschalten(st, String(m.id || ''), true);
+    case 'botAus': return botUmschalten(st, String(m.id || ''), false);
+    case 'bots': return botZug(st, jetzt);
     case 'abfrage': return true;
     default: return false;
   }

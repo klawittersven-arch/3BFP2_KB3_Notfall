@@ -95,3 +95,7 @@
 .ehrung-karte.sieger .e-team{font-size:34px}
 .ehrung-unten{position:static;margin-top:auto;padding-top:10px}
 .ehrung-unten button.gross{font-size:24px;padding:12px 26px}
+.gruppe .m{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gruppe .m.bot{color:#5D6D7E;font-style:italic}
+.gruppe .mini-knopf{flex:none;border:1px solid #C8D6E5;background:#fff;border-radius:8px;padding:0 6px;font-size:14px;line-height:22px;cursor:pointer;margin:0;width:auto}
+.gruppe .bot-dazu{margin-top:6px;font-size:14px;padding:4px 8px;border-radius:8px;border:1px dashed #5D6D7E;background:#F4F8FC;cursor:pointer;width:auto}

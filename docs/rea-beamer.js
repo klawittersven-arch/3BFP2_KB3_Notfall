@@ -179,7 +179,8 @@ function zeichnen() {
   buehne.innerHTML = '';
   ton.schlag = null;
   const f = { start: startSeite, tag: tagSeite, takt1: () => taktSeite(1), takt2: () => taktSeite(2), taktergebnis: taktErgebnis, jacke: jackeSeite, rt: rtSeite, rtergebnis: rangSeite, o2: o2Seite }[st.phase] || startSeite;
-  f(st);
+  // Ergänzungs-Bots gibt es nur im Rea-Team: in allen anderen Ansichten ausblenden
+  f(st.phase === 'rt' || st.phase === 'rtergebnis' ? st : Object.assign({}, st, { personen: st.personen.filter((p) => p.bot !== 'fuell') }));
 }
 
 function startSeite(st) {
@@ -264,6 +265,15 @@ function taktErgebnis(st) {
   const ohne = st.personen.filter((p) => !(p.takt && (p.takt.r1 || p.takt.r2)));
   if (ohne.length) buehne.appendChild(el('p', { class: 'klein', text: 'Noch ohne Ergebnis: ' + ohne.map((p) => p.name).join(', ') }));
 }
+
+/* ---------- Bots: Die Beamer-Seite stößt sie jede Sekunde an ---------- */
+function botArt(st, id) { const p = st.personen.find((x) => x.id === id); return p ? p.bot : null; }
+setInterval(() => {
+  const st = b.stand, rt = st && st.rt;
+  if (!rt || !rt.laeuft) return;
+  if (!rt.gruppen.some((g) => g.r && !g.r.ende && g.mitglieder.some((m) => botArt(st, m)))) return;
+  lehrer({ typ: 'bots' }).catch(() => {});
+}, 1000);
 
 /* ---------- Rea-Team: So geht's (Schleife) ---------- */
 function schleifeBeamer() {
@@ -367,11 +377,18 @@ function rtSeite(st) {
     const kasten = el('div', { class: 'gruppe', style: 'border-top-color:' + g.farbe }, [el('h3', { style: 'color:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) })]);
     for (const id of g.mitglieder) {
       const rolle = r && r.rollen ? r.rollen[id] : null;
-      kasten.appendChild(el('div', { class: 'm' + (rolle === 'L' ? ' leitung' : ''), title: rt.laeuft ? '' : 'Klick: in die nächste Gruppe', onclick: () => { if (!rt.laeuft) lehrer({ typ: 'verschieben', id }); } }, [(rolle ? (ROLLEN[rolle] || {}).emoji + ' ' : '') + (n[id] || '?') + (rolle === 'L' ? ' (Teamleitung)' : '')]));
+      const bot = botArt(st, id);
+      const zeile = el('div', { class: 'm' + (rolle === 'L' ? ' leitung' : '') + (bot ? ' bot' : ''), title: rt.laeuft ? '' : 'Klick: in die nächste Gruppe', onclick: () => { if (!rt.laeuft && bot !== 'fuell') lehrer({ typ: 'verschieben', id }); } },
+        [(rolle ? (ROLLEN[rolle] || {}).emoji + ' ' : '') + (n[id] || '?') + (bot === 'ersatz' ? ' (🤖 Bot spielt)' : '') + (rolle === 'L' ? ' (Teamleitung)' : '')]);
+      // Bot: ausgefallene Person ersetzen (jederzeit) oder Ergänzungs-Bot entfernen (vor der Runde)
+      if (bot === 'fuell') { if (!rt.laeuft) zeile.appendChild(el('button', { class: 'mini-knopf', title: 'Bot entfernen', text: '✕', onclick: (e) => { e.stopPropagation(); lehrer({ typ: 'botWeg', id }); } })); }
+      else zeile.appendChild(el('button', { class: 'mini-knopf', title: bot ? 'Die Person spielt wieder selbst' : 'Person fällt aus: Ein Bot spielt ihr Handy', text: bot ? '🙋' : '🤖', onclick: (e) => { e.stopPropagation(); if (bot || window.confirm('Fällt ' + (n[id] || 'diese Person') + ' aus? Dann spielt ein Bot ihr Handy (mit menschlicher Reaktionszeit).')) lehrer({ typ: bot ? 'botAus' : 'botAn', id }); } }));
+      kasten.appendChild(zeile);
     }
     if (r && r.start != null && r.angetreten === false) {
       kasten.appendChild(el('div', { class: 'klein', style: 'font-weight:700', text: r.ichLeite ? '🧭 „Ich leite!“ – warten auf „Verstanden!“' + (r.offen && r.offen.length ? ' von ' + r.offen.join(', ') : '') : '⏳ Start: Wer sagt „Ich leite!“?' }));
     }
+    if (!rt.laeuft && g.mitglieder.length < 4) kasten.appendChild(el('button', { class: 'bot-dazu', text: '🤖 Bot dazu (auf 4 auffüllen)', onclick: () => lehrer({ typ: 'botDazu', id: g.id }) }));
     if (r && r.start != null) {
       const ende = r.ende || jetzt();
       kasten.appendChild(el('div', { class: 'spur' }, [el('div', { style: 'width:' + Math.round(100 * r.schritt / r.gesamt) + '%' })]));

@@ -264,6 +264,65 @@ spieleDurch(7, true);
   pruefe(g.r.nr === 1 && g.r.leitung !== l, 'Runde 1: andere Teamleitung als in der Proberunde');
 }
 
+/* ---------- Bots: Team auffüllen und ausgefallene Person ersetzen ---------- */
+{
+  const st = R.neuerStand();
+  for (let i = 0; i < 3; i++) R.anmelden(st, 'bt' + String(i).padStart(7, '0'), 'B' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  const g = st.rt.gruppen[0];
+  pruefe(g.mitglieder.length === 3, '3 Personen im Team');
+  pruefe(R.lehrer(st, { typ: 'botDazu', id: g.id }, 0) && g.mitglieder.length === 4, 'Bot ergänzt das Team auf 4');
+  const botId = g.mitglieder.find((m) => R.istBot(st, m));
+  pruefe(!R.lehrer(st, { typ: 'botDazu', id: g.id }, 0), 'kein zweiter Bot bei 4 Personen');
+  for (const nr of [0, 1, 2, 3]) {
+    R.lehrer(st, { typ: 'runde', nr }, 0); R.lehrer(st, { typ: 'start' }, 0);
+    pruefe(g.r.leitung !== botId, 'Runde ' + nr + ': Bot ist nie Teamleitung');
+    let t = 0;
+    for (let k = 0; k < 400 && !g.r.ende; k++) {
+      t += 500;
+      R.lehrer(st, { typ: 'bots' }, t);
+      if (g.r.angetreten === false) {
+        if (!R.istBot(st, g.r.leitung) && !g.r.ichLeite) R.spielen(st, g.r.leitung, { typ: 'ichleite' }, t);
+        for (const m of g.mitglieder) if (!R.istBot(st, m) && m !== g.r.leitung && g.r.ichLeite) R.spielen(st, m, { typ: 'verstanden' }, t);
+        continue;
+      }
+      // Menschen: Mini-Aufgaben sofort fertig, Drücken melden
+      if (g.r.aktion && !R.istBot(st, g.r.aktion.id)) R.spielen(st, g.r.aktion.id, { typ: 'fertig', fehler: 0 }, t);
+      for (const id of Object.keys(g.r.laufend)) if (!R.istBot(st, id)) R.spielen(st, id, { typ: 'fertig', fehler: 0 }, t);
+      const a = R.aktuellerAuftrag(st, g);
+      if (!a || !a.person) continue;
+      let wer = a.person;
+      if (a.art === 'ereignis') wer = g.mitglieder.find((m) => !R.istBot(st, m) && g.r.rollen[m] !== 'L' && m !== g.r.hdm.person && !g.r.laufend[m]) || null;
+      if (!wer || R.istBot(st, wer) || t % 3000) continue;   // Menschen handeln alle 3 s, der Bot selbst
+      if (g.r.rollen[wer] !== 'L') R.spielen(st, wer, { typ: 'verstanden' }, t);
+      R.spielen(st, wer, { typ: 'knopf', knopf: a.knopf }, t);
+    }
+    pruefe(!!g.r.ende, 'Runde ' + nr + ' mit Bot geschafft');
+    pruefe(g.r.meldungen.some((m) => m.text.startsWith('🤖')) || nr === 0, 'Runde ' + nr + ': Bot sagt etwas auf den Handys');
+    R.lehrer(st, { typ: 'stopp' }, t + 1000);
+  }
+  // Teamleitung fällt aus: Bot übernimmt und sagt die Aufgaben auf den Handys an
+  R.lehrer(st, { typ: 'runde', nr: 1 }, 0); R.lehrer(st, { typ: 'start' }, 0);
+  const l = g.r.leitung;
+  pruefe(R.lehrer(st, { typ: 'botAn', id: l }, 0) && R.istBot(st, l), 'Bot übernimmt die Teamleitung');
+  let t = 0, ansage = false;
+  for (let k = 0; k < 600 && !g.r.ende; k++) {
+    t += 500; R.lehrer(st, { typ: 'bots' }, t);
+    if (g.r.angetreten === false) { for (const m of g.mitglieder) if (!R.istBot(st, m) && g.r.ichLeite) R.spielen(st, m, { typ: 'verstanden' }, t); continue; }
+    if (g.r.meldungen.some((m) => m.text.startsWith('🤖 B') && m.text.includes('!“') && !m.text.includes('Verstanden'))) ansage = true;
+    if (g.r.aktion && !R.istBot(st, g.r.aktion.id)) R.spielen(st, g.r.aktion.id, { typ: 'fertig', fehler: 0 }, t);
+    for (const id of Object.keys(g.r.laufend)) if (!R.istBot(st, id)) R.spielen(st, id, { typ: 'fertig', fehler: 0 }, t);
+    const a = R.aktuellerAuftrag(st, g);
+    if (!a || !a.person || R.istBot(st, a.person) || t % 3000) continue;
+    R.spielen(st, a.person, { typ: 'verstanden' }, t); R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, t);
+  }
+  pruefe(!!g.r.ende && ansage, 'Runde mit Bot als Teamleitung geschafft, Ansagen auf den Handys');
+  pruefe(R.lehrer(st, { typ: 'botAus', id: l }, t) && !R.istBot(st, l), 'Person übernimmt wieder selbst');
+  R.lehrer(st, { typ: 'stopp' }, t + 1000);
+  R.lehrer(st, { typ: 'einteilen' }, t + 2000);
+  pruefe(!st.personen[botId], 'Neu auslosen: Ergänzungs-Bot fällt weg');
+}
+
 /* ---------- Name doppelt ---------- */
 {
   const st = R.neuerStand();

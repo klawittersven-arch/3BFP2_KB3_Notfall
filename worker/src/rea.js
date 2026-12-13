@@ -300,7 +300,7 @@ export class ReaRaum extends DurableObject {
       this.planen('alle');
       return R.beamerAnsicht(d.st, Date.now(), this.online());
     }
-    const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'abfrage'];
+    const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'abfrage', 'botDazu', 'botWeg', 'botAn', 'botAus', 'bots'];
     if (!erlaubt.includes(typ)) return { ok: false, grund: 'ungueltig' };
     const k = { typ, phase: String(m.phase || ''), an: m.an === true, start: m.start === true, id: String(m.id || ''), nr: Number(m.nr), keine: m.keine === true };
     if (!R.lehrer(d.st, k, Date.now())) return { ok: false, grund: 'ungueltig' };

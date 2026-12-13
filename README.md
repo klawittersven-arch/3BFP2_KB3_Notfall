@@ -139,6 +139,11 @@ Runde 2 „Fortgeschritten“ = 3 Knöpfe (nächste eigene Aufgaben + mindestens
 Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). Regel: Wer den angesagten Knopf hat, ist zuständig – niemand
 sieht Knöpfe für Aufgaben, die in dieser Runde jemand anderes macht; Ereignis-Knöpfe (Angehörige, Wechsel) sehen nur freie Personen. „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
 AED: Die 2 Stellen sind rot markiert.
+Teams: 4 Personen, bei Bedarf 3 oder 5 – es bleibt niemand übrig (z. B. 20 → 5 × 4, 21 → 5+4+4+4+4, 22 → 4+4+4+4+3+3).
+Bots: Am Beamer füllt „🤖 Bot dazu“ ein Team mit weniger als 4 Personen auf (vor der Runde, ✕ entfernt ihn wieder). Fällt jemand aus
+(Akku leer, muss gehen), tippt die Lehrkraft beim Namen auf 🤖: Ein Bot spielt dieses Handy weiter, 🙋 gibt es zurück. Bots reagieren
+wie Menschen nach etwa 2,5–5 s, sind nie Teamleitung (solange ein Mensch im Team ist) und „sprechen“ über die Handys („🤖 Tom: „Verstanden!““).
+Fällt die Teamleitung aus, sagt der Bot die Aufgaben auf den Handys des Teams an. Die Beamer-Seite stößt die Bots jede Sekunde an.
 Nach Runde 3 erscheint am Beamer „🏆 Siegerehrung starten“: Die Top 5 werden von Platz 5 bis 1 enthüllt (Trommelwirbel, Fanfare, Konfetti
 für Platz 1, „⏭ Schneller“ möglich), danach „📊 Zur Rangliste“.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
