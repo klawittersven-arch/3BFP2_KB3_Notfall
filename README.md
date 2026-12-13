@@ -142,7 +142,8 @@ AED: Die 2 Stellen sind rot markiert.
 Teams: 4 Personen, bei Bedarf 3 oder 5 – es bleibt niemand übrig (z. B. 20 → 5 × 4, 21 → 5+4+4+4+4, 22 → 4+4+4+4+3+3).
 Bots: Am Beamer füllt „🤖 Bot dazu“ ein Team mit weniger als 4 Personen auf (vor der Runde, ✕ entfernt ihn wieder). Fällt jemand aus
 (Akku leer, muss gehen), tippt die Lehrkraft beim Namen auf 🤖: Ein Bot spielt dieses Handy weiter, 🙋 gibt es zurück. Bots reagieren
-wie Menschen nach etwa 2,5–5 s, sind nie Teamleitung (solange ein Mensch im Team ist) und „sprechen“ über die Handys („🤖 Tom: „Verstanden!““).
+wie Menschen nach meist 4–9 s, machen wenige Fehler (etwa jeder 8. Knopf zuerst falsch, Notruf/AED etwa jedes 4. Mal mit einem Fehler,
+Drucktakt nicht perfekt, ab und zu eine kurze Pause), damit Teams mit Bot keinen Vorteil haben, sind nie Teamleitung (solange ein Mensch im Team ist) und „sprechen“ über die Handys („🤖 Tom: „Verstanden!““).
 Fällt die Teamleitung aus, sagt der Bot die Aufgaben auf den Handys des Teams an. Die Beamer-Seite stößt die Bots jede Sekunde an.
 Nach Runde 3 erscheint am Beamer „🏆 Siegerehrung starten“: Die Top 5 werden von Platz 5 bis 1 enthüllt (Trommelwirbel, Fanfare, Konfetti
 für Platz 1, „⏭ Schneller“ möglich), danach „📊 Zur Rangliste“.

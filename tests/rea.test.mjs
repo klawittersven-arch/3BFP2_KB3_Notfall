@@ -323,6 +323,14 @@ spieleDurch(7, true);
   pruefe(!st.personen[botId], 'Neu auslosen: Ergänzungs-Bot fällt weg');
 }
 
+/* ---------- Bots machen wenige Fehler ---------- */
+{
+  let k = 0, m = 0;
+  for (let i = 0; i < 4000; i++) { if (R.botWuerfel('s' + i + ':' + (1797150000000 + i * 977) + 'botabc' + 'f', R.BOT_FEHLER.knopf)) k++; if (R.botWuerfel('botabcm' + (1797150000000 + i * 3001), R.BOT_FEHLER.mini)) m++; }
+  pruefe(k / 4000 > 0.08 && k / 4000 < 0.16, 'Bot: etwa jeder 8. Knopf zuerst falsch (' + (100 * k / 4000).toFixed(1) + ' %)');
+  pruefe(m / 4000 > 0.2 && m / 4000 < 0.3, 'Bot: Notruf/AED etwa jedes 4. Mal mit einem Fehler (' + (100 * m / 4000).toFixed(1) + ' %)');
+}
+
 /* ---------- Name doppelt ---------- */
 {
   const st = R.neuerStand();

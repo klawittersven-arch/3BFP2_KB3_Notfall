@@ -832,7 +832,7 @@ function weiterDran(r, g) {
 }
 
 /* ===================== Bots =====================
- * Ein Bot spielt ein Handy, wie ein Mensch es täte – nur mit Verzögerung (etwa 2,5 bis 5 Sekunden):
+ * Ein Bot spielt ein Handy, wie ein Mensch es täte: mit Reaktionszeit (meist 4–9 Sekunden) und ab und zu einem Fehler:
  *   „Ergänzung“ (bot: 'fuell'): Die Lehrkraft füllt ein Team mit weniger als 4 Personen auf (Knopf „🤖 Bot dazu“).
  *   „Ersatz“ (bot: 'ersatz'): Ein Bot übernimmt das Handy einer Person, die ausfällt (Akku leer, muss gehen …).
  * Bots sind nie Teamleitung, solange ein Mensch im Team ist. Ist die Teamleitung ausgefallen, sagt der Bot die Aufgaben
@@ -840,7 +840,11 @@ function weiterDran(r, g) {
  * Die Beamer-Seite stößt die Bots jede Sekunde an (Lehrkraft-Aktion „bots“). */
 const BOT_NAMEN = ['Robo', 'Rita', 'Rudi', 'Rosa', 'Rolf', 'Ronja', 'Ralf', 'Rieke'];
 export function istBot(st, id) { return !!(st.personen[id] && st.personen[id].bot); }
-function botVerzug(text, min, spanne) { let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0; return min + (h % spanne); }
+function botVerzug(text, min, spanne) { let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return min + (h % spanne); }
+// Bots machen wenige Fehler, damit Teams mit Bot keinen Vorteil haben:
+// etwa jeder 8. Knopf zuerst falsch, Notruf/AED manchmal mit einem Fehler, Drucktakt nicht perfekt, ab und zu eine kurze Pause.
+export const BOT_FEHLER = { knopf: 12, mini: 25, pause: 10 };   // Prozent
+export function botWuerfel(text, prozent) { return botVerzug(text, 0, 100) < prozent; }
 
 export function botDazu(st, gruppenId, jetzt) {
   if (!st.rt || st.rt.laeuft) return false;
@@ -890,16 +894,18 @@ export function botZug(st, jetzt) {
       continue;
     }
     // Mini-Aufgaben eines Bots: nach angemessener Zeit fertig
+    const miniFehler = (id, seit) => (botWuerfel(id + 'm' + seit, BOT_FEHLER.mini) ? 1 : 0);
     if (r.aktion && bot(r.aktion.id)) {
-      const dauer = r.aktion.art === 'aed' ? 7000 : r.aktion.art === 'takt' ? 6000 : 12000;
-      if (jetzt - r.aktion.seit >= dauer) { spielen(st, r.aktion.id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+      const dauer = r.aktion.art === 'aed' ? 8000 : r.aktion.art === 'takt' ? 7000 : 14000;
+      if (jetzt - r.aktion.seit >= dauer) { spielen(st, r.aktion.id, { typ: 'fertig', fehler: r.aktion.art === 'takt' ? 0 : miniFehler(r.aktion.id, r.aktion.seit) }, jetzt); geaendert = true; }
     }
-    for (const id of Object.keys(r.laufend)) if (bot(id) && jetzt - r.laufend[id].seit >= 12000) { spielen(st, id, { typ: 'fertig', fehler: 0 }, jetzt); geaendert = true; }
+    for (const id of Object.keys(r.laufend)) if (bot(id) && jetzt - r.laufend[id].seit >= 14000) { spielen(st, id, { typ: 'fertig', fehler: miniFehler(id, r.laufend[id].seit) }, jetzt); geaendert = true; }
     if (r.ende) continue;
     // Drücken: Bot drückt gleichmäßig im Takt
     const h = r.hdm;
     if (h.an && bot(h.person) && !h.haendeWeg && jetzt - (h.letzter || 0) >= 3000) {
-      const e = spielen(st, h.person, { typ: 'drueck', n: 5, imZiel: 5, pauseMs: 0, beruehrt: 0, freq: 110 }, jetzt);
+      const ausrutscher = botWuerfel(h.person + 'p' + jetzt, BOT_FEHLER.pause);
+      const e = spielen(st, h.person, { typ: 'drueck', n: 5, imZiel: 4, pauseMs: ausrutscher ? 1500 : 0, beruehrt: 0, freq: ausrutscher ? 96 : 112 }, jetzt);
       if (e.geaendert) geaendert = true;
     }
     if (r.aktion) continue;
@@ -913,15 +919,27 @@ export function botZug(st, jetzt) {
       geaendert = true;
     }
     // Wer ist dran? Bei Ereignissen haben Menschen Vorrang; ein Bot springt erst später ein.
+    // Reaktionszeit wie bei Menschen: meist 4–9 s (also nicht immer der volle Tempo-Bonus)
     let wer = null, ab = 0;
     if (a.art === 'ereignis') {
       const kand = ereignisKandidaten(r, g).filter(bot);
       if (kand.length) { wer = kand[0]; ab = botVerzug(key + wer, 7000, 3000); }
     } else {
       const p = a.rolle === 'P' ? h.person : personFuerRolle(r.rollen, a.rolle);
-      if (bot(p)) { wer = p; ab = botVerzug(key + wer, 2500, 2500) + (bot(r.leitung) ? 2000 : 0); }
+      if (bot(p)) { wer = p; ab = botVerzug(key + wer, 4000, 5000) + (bot(r.leitung) ? 2000 : 0); }
     }
     if (!wer || jetzt - a.seit < ab) continue;
+    // Ab und zu erst ein falscher Knopf (kostet wie bei Menschen 20 Punkte), dann nach 2–4 s der richtige
+    r.botFehler = r.botFehler || {};
+    const falsch = botWuerfel(key + wer + 'f', BOT_FEHLER.knopf) ? knoepfeAnzeigen(r, g, wer).find((k) => k !== a.knopf) : null;
+    if (falsch && !r.botFehler[key]) {
+      r.botFehler[key] = jetzt;
+      if (r.rollen[wer] !== 'L') spielen(st, wer, { typ: 'verstanden' }, jetzt);
+      spielen(st, wer, { typ: 'knopf', knopf: falsch }, jetzt);
+      geaendert = true;
+      continue;
+    }
+    if (r.botFehler[key] && jetzt - r.botFehler[key] < botVerzug(key + 'k2', 2000, 2000)) continue;
     if (r.rollen[wer] !== 'L') { spielen(st, wer, { typ: 'verstanden' }, jetzt); sag(wer, 'Verstanden!'); }
     spielen(st, wer, { typ: 'knopf', knopf: a.knopf }, jetzt);
     geaendert = true;
