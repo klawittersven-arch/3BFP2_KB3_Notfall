@@ -128,6 +128,9 @@ Wendungen: Angehörige kommen nach Beginn der Herzdruckmassage (eine freie Perso
 (im Spiel verkürzt, in echt alle 2 Minuten; eine freie Person übernimmt).
 Punkte: Aufgabe +10, schnell (≤ 5 s ab Ansage) +30 bzw. ≤ 10 s +15, guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,
 Fehler bei Notruf/AED −10, Pause beim Drücken −2/s, Berühren während der Analyse −20.
+Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
+Runde 2 „Fortgeschritten“ = alle eigenen Knöpfe der Runde + 2 falsche, Angehörige, Notruf parallel · Runde 3 „Profi“ = alle Knöpfe der Rolle, Angehörige + Wechsel.
+AED: Die 2 Stellen sind rot markiert. Teamleitung: Ist eine Aufgabe ihre eigene, kommt nach 15 s der Hinweis „Das ist Ihre eigene Aufgabe“.
 Runde 1 Frau Maler (kein Schock, endet mit dem Notarzt → SBAR auf AB 2), Runde 2 Herr Brenner im Speisesaal (Schock),
 Runde 3 Frau Lutz im Bad (Schock).
 

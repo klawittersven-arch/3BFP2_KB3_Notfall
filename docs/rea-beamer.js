@@ -7,7 +7,7 @@ import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
 // Lesbare Namen für „Häufige Fehler“ bei AB 3
 const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
 for (const f of O2.flow.faelle) O2_NAMEN[f.id] = 'Flowmeter: ' + f.patient + (f.loesung === 'arzt' ? ' (Ärztin informieren)' : '');
-import { RUNDEN, ROLLEN, KNOEPFE, KLASSEN, KLASSEN_SCHLUESSEL, klasseName } from './rea-spiel.js';
+import { RUNDEN, ROLLEN, KNOEPFE, STUFEN, KLASSEN, KLASSEN_SCHLUESSEL, klasseName } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 
 const C = window.CONFIG;
@@ -316,7 +316,7 @@ function rtSeite(st) {
   }
   const nr = rt.runde;
   const R = nr ? RUNDEN[nr - 1] : null;
-  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: nr ? '👥 Rea-Team – Runde ' + nr + ': ' + R.ort : '👥 Rea-Team – Teams' })]), qrKlein()]);
+  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: nr ? '👥 Rea-Team – Runde ' + nr + ': ' + R.ort : '👥 Rea-Team – Teams' }), nr && STUFEN[nr] ? el('div', { class: 'unter', text: 'Stufe „' + STUFEN[nr].name + '“: ' + STUFEN[nr].text }) : null]), qrKlein()]);
   buehne.appendChild(kopf);
   const knoepfe = el('div', { class: 'reihe' });
   if (!rt.laeuft) {

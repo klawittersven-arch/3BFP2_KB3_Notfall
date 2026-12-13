@@ -485,7 +485,7 @@ function feedbackText(f) {
 function leitungHinweis() {
   return el('div', { class: 'tipp leitung-hinweis' }, [
     el('div', { style: 'font-weight:700', text: '💡 Denken Sie daran:' }),
-    el('div', { text: 'Sie geben nicht nur Aufgaben weiter. Sie gehören selbst zum Rettungsteam: Manche Aufgaben machen Sie selbst (Knöpfe unter „Das machen Sie selbst“).' }),
+    el('div', { text: 'Sie geben nicht nur Aufgaben weiter. Sie gehören selbst zum Rettungsteam: Manche Aufgaben machen Sie selbst (Ihre Knöpfe unten).' }),
   ]);
 }
 
@@ -668,16 +668,13 @@ function notrufBauen(r) {
   return box;
 }
 
-// Elektroden: anterior-apikal (rechts unter dem Schlüsselbein, links seitlich unter der Achsel) – Pflegias Bd. 2, S. 814
-const AED_STELLEN = [
-  { id: 'r_oben', x: 100, y: 96, richtig: true }, { id: 'l_oben', x: 200, y: 96 }, { id: 'mitte', x: 150, y: 150 },
-  { id: 'l_seite', x: 238, y: 200, richtig: true }, { id: 'r_seite', x: 62, y: 200 }, { id: 'bauch', x: 150, y: 262 },
-];
+// Elektroden: anterior-apikal (rechts unter dem Schlüsselbein, links seitlich unter der Achsel) – Pflegias Bd. 2, S. 814.
+// Die beiden Stellen sind rot markiert: Die SuS sehen, wohin die Elektroden gehören, und kleben sie dorthin.
+const AED_STELLEN = [{ id: 'r_oben', x: 100, y: 96, text: 'rechts unter dem Schlüsselbein' }, { id: 'l_seite', x: 238, y: 200, text: 'links seitlich unter der Achsel' }];
 function aedBauen() {
-  const M = mini;
   const box = el('div', { class: 'mini' });
   box.appendChild(el('div', { class: 'minititel', text: '⚡ AED: Elektroden aufkleben' }));
-  box.appendChild(el('p', { text: 'Wohin kommen die 2 Elektroden? Tippen Sie auf die 2 richtigen Stellen.' }));
+  box.appendChild(el('p', { text: 'Kleben Sie die 2 Elektroden auf die rot markierten Stellen: Tippen Sie auf beide roten Kreise.' }));
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 300 330');
@@ -690,31 +687,23 @@ function aedBauen() {
   teil('circle', { cx: 112, cy: 150, r: 4, fill: '#B08A6A' }); teil('circle', { cx: 188, cy: 150, r: 4, fill: '#B08A6A' });
   teil('circle', { cx: 150, cy: 288, r: 4, fill: '#B08A6A' });
   const txt = (x, y, t) => { const e = teil('text', { x, y, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#1F4E78' }); e.textContent = t; };
-  txt(52, 326, 'rechts'); txt(248, 326, 'links');
+  txt(60, 326, 'rechte Seite'); txt(240, 326, 'linke Seite');
   const gesetzt = {};
   const meldung = el('div', { class: 'klein', style: 'min-height:22px;margin-top:6px', text: '' });
   AED_STELLEN.forEach((p) => {
-    const c = teil('circle', { cx: p.x, cy: p.y, r: 21, fill: 'rgba(31,78,120,.15)', stroke: '#1F4E78', 'stroke-width': 2, 'stroke-dasharray': '5 4', class: 'stelle' });
+    const c = teil('circle', { cx: p.x, cy: p.y, r: 24, fill: 'rgba(192,57,43,.18)', stroke: '#C0392B', 'stroke-width': 4, class: 'stelle ziel' });
     c.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (gesetzt[p.id] || M.gesendet) return;
-      if (p.richtig) {
-        gesetzt[p.id] = true;
-        c.setAttribute('fill', '#FFFFFF'); c.removeAttribute('stroke-dasharray'); c.setAttribute('stroke', '#2E8B57'); c.setAttribute('stroke-width', 4);
-        const z = teil('text', { x: p.x, y: p.y + 6, 'text-anchor': 'middle', 'font-size': 18 }); z.textContent = '⚡';
-        vibrieren(25);
-        if (Object.keys(gesetzt).length === 2) {
-          meldung.className = 'rueck gut';
-          meldung.textContent = '✔ Richtig: rechts unter dem Schlüsselbein und links seitlich unter der Achsel. Der AED analysiert jetzt.';
-          miniSenden();
-        } else { meldung.className = 'klein'; meldung.textContent = 'Gut! Wo kommt die zweite Elektrode hin?'; }
-      } else {
-        M.fehler++;
-        vibrieren([80, 60, 80]);
-        c.setAttribute('fill', 'rgba(192,57,43,.35)'); setTimeout(() => c.setAttribute('fill', 'rgba(31,78,120,.15)'), 700);
-        meldung.className = 'rueck schlecht';
-        meldung.textContent = 'Nicht hier (−10 Punkte).' + (M.fehler >= 2 ? ' Tipp: wie auf der Verpackung – eine rechts unter dem Schlüsselbein, eine links seitlich unter der Achsel.' : ' Denken Sie an das Bild auf der Elektroden-Verpackung.');
-      }
+      if (gesetzt[p.id] || !mini || mini.gesendet) return;
+      gesetzt[p.id] = true;
+      c.setAttribute('class', 'stelle'); c.setAttribute('fill', '#FFFFFF'); c.setAttribute('stroke', '#2E8B57');
+      const z = teil('text', { x: p.x, y: p.y + 7, 'text-anchor': 'middle', 'font-size': 20 }); z.textContent = '⚡';
+      vibrieren(25);
+      if (Object.keys(gesetzt).length === 2) {
+        meldung.className = 'rueck gut';
+        meldung.textContent = '✔ Die Elektroden kleben: rechts unter dem Schlüsselbein und links seitlich unter der Achsel. Der AED analysiert jetzt.';
+        miniSenden();
+      } else { meldung.className = 'klein'; meldung.textContent = 'Gut: ' + p.text + '. Jetzt die zweite Elektrode!'; }
     });
   });
   box.appendChild(svg);
@@ -755,6 +744,7 @@ function rtZeigen() {
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
       el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihnen? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
+      r.stufe ? el('div', { class: 'stufe' }, [el('b', { text: 'Runde ' + r.nr + ' – ' + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]) : null,
       el('p', { class: 'klein', text: '⭐ Punkte: Jede erledigte Aufgabe +10. Schnell umgesetzt: bis zu +30 extra. Falscher Knopf: −20.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
     ]));
@@ -783,6 +773,7 @@ function rtZeigen() {
     const box = el('section', { class: 'karte mitte' });
     box.appendChild(el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Start' }), el('span', { text: '⏱ ' + mmss(jetzt() - r.start) })]));
     box.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
+    if (r.stufe) box.appendChild(el('div', { class: 'stufe', style: 'text-align:left' }, [el('b', { text: 'Runde ' + r.nr + ' – ' + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]));
     if (rtFeedback && rtFeedback.bis > Date.now()) {
       box.appendChild(el('div', { class: 'rueck schlecht', text: 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' }));
       setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
@@ -837,14 +828,16 @@ function rtZeigen() {
   } else if (r.rolle === 'L') {
     tippBox = el('div', { class: 'tipp ansage', hidden: true });
     sek.appendChild(tippBox);
-    sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: 'Das machen Sie selbst:' }));
-    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: r.stufe && r.stufe.nurNaechster ? 'Ihre nächste eigene Aufgabe:' : 'Das machen Sie selbst:' }));
+    if (!r.knoepfe.length) sek.appendChild(el('p', { class: 'klein', text: 'Gerade keine eigene Aufgabe. Sagen Sie die Aufgaben an.' }));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, 'data-k': k.k, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
   } else {
     const frei = r.frei > jetzt();
     if (!frei) sek.appendChild(el('button', { class: 'verstanden' + (druecke ? ' klein' : ''), text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
     const leiste2 = el('div', { class: 'freileiste', style: 'width:' + (frei ? 100 : 0) + '%' });
     if (frei) sek.appendChild(el('p', { class: 'ok', style: 'margin:8px 0 0', text: 'Jetzt den richtigen Knopf tippen:' }));
     if (frei) sek.appendChild(leiste2);
+    if (r.stufe && r.stufe.nurNaechster) sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: r.knoepfe.length ? 'Ihre nächste Aufgabe:' : 'Gerade keine Aufgabe für Sie. Hören Sie gut zu.' }));
     sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
     if (frei) {
       const bis = r.frei;
@@ -863,8 +856,9 @@ function rtZeigen() {
     uhr.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start) + ' · ⭐ ' + (r.punkte || 0);
     if (tippBox && r.tipp) {
       if (jetzt() >= r.tipp.ab) {
-        if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text + !!r.tipp.warten) {
-          tippBox.dataset.text = r.tipp.ab + r.tipp.text + !!r.tipp.warten;
+        const selbst = !!(r.tipp.selbstAb && jetzt() >= r.tipp.selbstAb);
+        if (tippBox.dataset.text !== r.tipp.ab + r.tipp.text + !!r.tipp.warten + selbst) {
+          tippBox.dataset.text = r.tipp.ab + r.tipp.text + !!r.tipp.warten + selbst;
           tippBox.hidden = false;
           tippBox.innerHTML = '';
           if (r.tipp.warten) {
@@ -875,6 +869,11 @@ function rtZeigen() {
             tippBox.appendChild(el('div', { class: 'klein', text: '📣 Sagen Sie jetzt laut an:' }));
             tippBox.appendChild(el('div', { class: 'ansage-text', text: '„' + r.tipp.text + '!“' }));
             tippBox.appendChild(el('div', { class: 'klein', text: 'Wer zuständig ist, antwortet „Verstanden!“ – oder Sie machen es selbst.' }));
+            // Nach 15 s: Hinweis, wenn es die eigene Aufgabe der Teamleitung ist
+            if (selbst) {
+              tippBox.appendChild(el('div', { class: 'selbst-hinweis', text: '👉 Das ist Ihre eigene Aufgabe! Tippen Sie unten selbst auf diesen Knopf.' }));
+              app.querySelectorAll('.knoepfe button').forEach((b) => { if (b.textContent === r.tipp.text) b.classList.add('hervor'); });
+            }
           }
         }
       } else tippBox.hidden = true;

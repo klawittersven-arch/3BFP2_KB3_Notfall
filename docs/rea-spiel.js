@@ -84,6 +84,19 @@ export const PUNKTE = {
   aufgabe: 10, tempo: [[5000, 30], [10000, 15]], falsch: -20, miniFehler: -10,
   pauseProS: -2, beruehrt: -20, taktMax: 50, geschafft: 50,
 };
+// Steigerung über die 3 Runden
+//   Runde 1 „Einstieg“: Jede Person sieht nur ihren nächsten Knopf. Keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit.
+//   Runde 2 „Fortgeschritten“: Alle eigenen Knöpfe der Runde + 2 falsche. Neu: Angehörige kommen; Notruf läuft parallel.
+//   Runde 3 „Profi“: Alle Knöpfe der Rolle, viele falsche. Neu: Wechsel beim Drücken.
+export const STUFEN = {
+  1: { name: 'Einstieg', nurNaechster: true, falsche: 0, angehoerige: false, wechsel: false, notrufParallel: false,
+    text: 'Zum Reinkommen: Sie sehen immer nur Ihren nächsten Knopf. Hören Sie gut zu, wann er dran ist.' },
+  2: { name: 'Fortgeschritten', falsche: 2, angehoerige: true, wechsel: false, notrufParallel: true,
+    text: 'Jetzt sehen Sie alle Ihre Knöpfe – und 2 falsche. Neu: Angehörige kommen dazu.' },
+  3: { name: 'Profi', alle: true, angehoerige: true, wechsel: true, notrufParallel: true,
+    text: 'Alle Knöpfe, auch viele falsche. Neu: Wechsel beim Drücken – wer drückt, wird müde.' },
+};
+export const SELBST_HINWEIS_MS = 15000;  // Teamleitung: Hinweis „Das ist Ihre eigene Aufgabe“
 export const WECHSEL_MS = 40000;        // Wechsel bei der Herzdruckmassage (im Spiel nach 40 s Drücken, in echt alle 2 Minuten)
 export const BEATMEN_PAUSE_MS = 6000;   // so lange darf die Herzdruckmassage für 2 Beatmungen pausieren
 
@@ -390,9 +403,37 @@ function knoepfeFuer(rolle, rollenAlle) {
   return mischen(Array.from(new Set(liste)));
 }
 
-function schritteFuer(runde, g) {
-  const mitH = Object.values(g.r.rollen).includes('H');
+function schritteFuer(runde, g, rollen) {
+  const mitH = Object.values(rollen || g.r.rollen).includes('H');
   return RUNDEN[runde - 1].schritte.filter((s) => !s.nurMitH || mitH);
+}
+
+// Knöpfe je Stufe: Runde 3 alle Knöpfe der Rolle, sonst nur die eigenen Aufgaben dieser Runde (+ falsche)
+function knoepfeStufe(nr, g, id, rollen) {
+  const rolle = rollen[id];
+  const stufe = STUFEN[nr] || STUFEN[3];
+  if (stufe.alle) return knoepfeFuer(rolle, rollen);
+  const eigene = [];
+  for (const sch of schritteFuer(nr, g, rollen)) {
+    const wer = sch.rolle === 'P' ? personFuerRolle(rollen, 'D') : personFuerRolle(rollen, sch.rolle);
+    if (wer === id && !eigene.includes(sch.knopf)) eigene.push(sch.knopf);
+  }
+  if (stufe.angehoerige && rolle !== 'L') eigene.push('betreuen');
+  const falsche = mischen((ROLLEN_KNOEPFE[rolle] || []).filter((k) => KNOEPFE[k].falsch)).slice(0, stufe.falsche || 0);
+  return stufe.nurNaechster ? eigene : mischen(eigene.concat(falsche));
+}
+
+// Runde 1: Welcher Knopf ist für diese Person als Nächstes dran?
+function naechsterKnopf(r, g, id) {
+  if (r.ereignis) return null;
+  const schritte = schritteFuer(r.nr, g);
+  for (let i = r.schritt; i < schritte.length; i++) {
+    const sch = schritte[i];
+    const wer = sch.rolle === 'P' ? (r.hdm.person || personFuerRolle(r.rollen, 'D')) : personFuerRolle(r.rollen, sch.rolle);
+    if (i === r.schritt && r.aktion) continue;
+    if (wer === id) return sch.knopf;
+  }
+  return null;
 }
 
 export function rundeVorbereiten(st, nr) {
@@ -402,7 +443,7 @@ export function rundeVorbereiten(st, nr) {
     const v = rollenVerteilen(g);
     if (!v) { g.r = null; continue; }
     const knoepfe = {};
-    for (const id of Object.keys(v.rollen)) knoepfe[id] = knoepfeFuer(v.rollen[id], v.rollen);
+    for (const id of Object.keys(v.rollen)) knoepfe[id] = knoepfeStufe(nr, g, id, v.rollen);
     g.r = {
       nr, leitung: v.leitung, rollen: v.rollen, knoepfe, schritt: 0, start: null, ende: null, frei: {}, meldungen: [], aed: null, seit: null, fehler: {}, zeiten: {},
       ichLeite: false, bestaetigt: {}, angetreten: false,
@@ -501,6 +542,14 @@ function befreit(r, g, id) {
   return !!(a && a.art === 'schritt' && a.rolle !== 'P' && a.knopf !== 'weiterdruecken' && personFuerRolle(r.rollen, a.rolle) === id);
 }
 
+// Knöpfe, die das Handy zeigt (Runde 1: nur der nächste eigene Knopf)
+function knoepfeAnzeigen(r, g, id) {
+  const alle = r.knoepfe[id] || [];
+  if (!(STUFEN[r.nr] || {}).nurNaechster) return alle;
+  const k = naechsterKnopf(r, g, id);
+  return k && alle.includes(k) ? [k] : [];
+}
+
 function knopfGeben(r, id, knopf) {
   const k = r.knoepfe[id];
   if (!k || k.includes(knopf)) return;
@@ -512,7 +561,8 @@ function ereignisPruefen(st, g, jetzt) {
   const r = g.r;
   if (!r || r.ende || r.ereignis || r.aktion || r.angetreten === false) return false;
   const R = RUNDEN[r.nr - 1];
-  if (r.ereignisWartet === 'angehoerige') {
+  const stufe = STUFEN[r.nr] || STUFEN[3];
+  if (r.ereignisWartet === 'angehoerige' && stufe.angehoerige) {
     const alle = g.mitglieder.filter((m) => r.rollen[m] && r.rollen[m] !== 'L' && m !== r.hdm.person);
     if (!alle.length) { r.ereignisWartet = null; return false; }      // zu kleines Team: keine Angehörigen
     if (ereignisKandidaten(r, g).length) {
@@ -524,7 +574,7 @@ function ereignisPruefen(st, g, jetzt) {
     return false;
   }
   const h = r.hdm;
-  if (h.an && !h.haendeWeg && !h.wechselGemacht && h.laufMs >= WECHSEL_MS && ereignisKandidaten(r, g).length) {
+  if (stufe.wechsel && h.an && !h.haendeWeg && !h.wechselGemacht && h.laufMs >= WECHSEL_MS && ereignisKandidaten(r, g).length) {
     r.ereignis = { art: 'wechsel', knopf: 'uebernehmen', seit: jetzt };
     melden2(r, namenErsetzen(WECHSEL_TEXT.vorher, st, g), 'wendung');
     return true;
@@ -539,10 +589,10 @@ function rundeFertig(g, jetzt) {
   g.ergebnisse[r.nr] = { zeit: jetzt - r.start, punkte: punkteSumme(r), teile: punkteTeile(r), fertig: true, schritte: r.schritt };
 }
 
-function schrittFertig(st, g, sch, jetzt, plus) {
+function schrittFertig(st, g, sch, jetzt, plus, infoText) {
   const r = g.r;
   if (sch.aed) r.aed = sch.aed;
-  melden2(r, namenErsetzen(sch.info, st, g), 'ok', plus);
+  melden2(r, infoText || namenErsetzen(sch.info, st, g), 'ok', plus);
   r.schritt++;
   r.seit = jetzt;
   if (r.schritt >= schritteFuer(r.nr, g).length) { rundeFertig(g, jetzt); return true; }
@@ -614,7 +664,8 @@ export function spielen(st, id, a, jetzt) {
     const sch = auf.sch;
     r.zeiten[r.schritt] = dt;
     const mini = MINI[a.knopf];
-    if (mini && mini.block) {                  // AED: Das Team wartet, bis die Elektroden kleben
+    const blockiert = mini && (mini.block || (mini.art === 'notruf' && !(STUFEN[r.nr] || STUFEN[3]).notrufParallel));
+    if (blockiert) {                           // AED (und Notruf in Runde 1): Das Team wartet
       r.aktion = { id, knopf: a.knopf, art: mini.art, seit: jetzt };
       melden2(r, namenErsetzen(sch.beginn || sch.info, st, g), 'ok', plus);
       return { ok: true, ergebnis: 'richtig', plus, tempo, mini: mini.art };
@@ -623,7 +674,7 @@ export function spielen(st, id, a, jetzt) {
     if (a.knopf === 'hdm_start') {
       r.hdm.an = true; r.hdm.person = id; r.hdm.letzter = jetzt; r.hdm.haendeWeg = false;
       knopfGeben(r, id, 'weiterdruecken');
-      if (!r.angehoerigeGemacht && RUNDEN[r.nr - 1].angehoerige) r.ereignisWartet = 'angehoerige';
+      if (!r.angehoerigeGemacht && RUNDEN[r.nr - 1].angehoerige && (STUFEN[r.nr] || STUFEN[3]).angehoerige) r.ereignisWartet = 'angehoerige';
     }
     if (a.knopf === 'beatmen' && r.hdm.an && !r.hdm.haendeWeg) r.hdm.pauseBis = jetzt + BEATMEN_PAUSE_MS;
     if (a.knopf === 'weiterdruecken') { r.hdm.haendeWeg = false; r.hdm.letzter = jetzt; }
@@ -644,10 +695,13 @@ function miniFertig(st, g, id, a, jetzt) {
   const fehler = Math.max(0, Math.min(20, Math.round(Number(a.fehler) || 0)));
   if (r.aktion && r.aktion.id === id) {
     r.punkte.mini += PUNKTE.miniFehler * fehler;
+    const art = r.aktion.art;
     r.aktion = null;
     const sch = schritteFuer(r.nr, g)[r.schritt];
-    if (r.hdm.an) r.hdm.haendeWeg = true;     // AED analysiert: Hände weg!
-    const fertig = schrittFertig(st, g, sch, jetzt, fehler ? PUNKTE.miniFehler * fehler : 0);
+    if (art === 'aed' && r.hdm.an) r.hdm.haendeWeg = true;     // AED analysiert: Hände weg!
+    const name = st.personen[id] ? st.personen[id].name : 'Jemand';
+    const info = art === 'notruf' ? namenErsetzen(RUNDEN[r.nr - 1].notrufFertig, st, g, { X: name }) : null;
+    const fertig = schrittFertig(st, g, sch, jetzt, fehler ? PUNKTE.miniFehler * fehler : 0, info);
     return { ok: true, ergebnis: 'fertig', fertig };
   }
   if (r.laufend[id]) {
@@ -727,7 +781,8 @@ function rtFuerHandy(st, id, jetzt) {
     aus.r = {
       nr: r.nr, rolle, leitung: r.leitung,
       team: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?', rolle: r.rollen[m] })),
-      knoepfe: (r.knoepfe[id] || []).map((k) => ({ k, text: KNOEPFE[k].text })),
+      knoepfe: knoepfeAnzeigen(r, g, id).map((k) => ({ k, text: KNOEPFE[k].text })),
+      stufe: { nr: r.nr, name: (STUFEN[r.nr] || STUFEN[3]).name, text: (STUFEN[r.nr] || STUFEN[3]).text, nurNaechster: !!(STUFEN[r.nr] || {}).nurNaechster },
       frei: r.frei[id] || 0, start: r.start, ende: r.ende, punkte: punkteSumme(r), schritt: r.schritt, gesamt: schritte.length,
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
@@ -744,7 +799,7 @@ function rtFuerHandy(st, id, jetzt) {
     if (rolle === 'L' && r.start != null && !r.ende && r.angetreten !== false) {
       const auf = auftrag(r, g);
       if (r.aktion) aus.r.tipp = { ab: r.aktion.seit, text: KNOEPFE[r.aktion.knopf].text, warten: true };
-      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text };
+      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text, selbstAb: zustaendig(r, g, id, auf) ? auf.seit + SELBST_HINWEIS_MS : null };
     }
   }
   return aus;
