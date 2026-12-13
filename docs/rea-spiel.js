@@ -574,7 +574,9 @@ function befreit(r, g, id) {
 // Runde 2: 3 Knöpfe, Runde 3: 6 Knöpfe – alle passen ohne Scrollen auf das Handy.
 // Gezeigt werden die nächsten eigenen Aufgaben (und ein laufendes Ereignis), der Rest sind falsche Knöpfe. Die Reihenfolge bleibt fest.
 function knoepfeAnzeigen(r, g, id) {
-  const alle = r.knoepfe[id] || [];
+  // Regel aus dem Tutorial: Wer den angesagten Knopf hat, ist zuständig. Deshalb sieht niemand Knöpfe für Aufgaben,
+  // die in dieser Runde jemand anderes erledigt, und Ereignis-Knöpfe nur die Personen, die dafür frei sind.
+  const alle = (r.knoepfe[id] || []).filter((k) => !fremdeAufgabe(r, g, id, k));
   const stufe = STUFEN[r.nr] || STUFEN[3];
   if (stufe.nurNaechster) {
     const k = naechsterKnopf(r, g, id);
@@ -589,6 +591,20 @@ function knoepfeAnzeigen(r, g, id) {
   eigene.slice(0, Math.max(1, max - (stufe.minFalsch || 0))).forEach(dazu);
   alle.filter((k) => !eigene.includes(k)).forEach(dazu);   // falsche Knöpfe (feste Reihenfolge)
   return alle.filter((k) => wahl.includes(k));
+}
+
+// Gehört der Knopf in dieser Runde zur Aufgabe einer anderen Person?
+function fremdeAufgabe(r, g, id, k) {
+  if (r.ereignis && r.ereignis.knopf === k) return !ereignisKandidaten(r, g).includes(id);
+  if (k === 'uebernehmen' && id === r.hdm.person) return true;      // wer drückt, übernimmt nicht von sich selbst
+  let andere = false;
+  for (const sch of schritteFuer(r.nr, g)) {
+    if (sch.knopf !== k) continue;
+    const wer = sch.rolle === 'P' ? (r.hdm.person || personFuerRolle(r.rollen, 'D')) : personFuerRolle(r.rollen, sch.rolle);
+    if (wer === id) return false;
+    andere = true;
+  }
+  return andere;
 }
 
 // Die noch offenen eigenen Aufgaben dieser Person, in der Reihenfolge der Runde

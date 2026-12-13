@@ -69,6 +69,11 @@ function spieleDurch(n, falschEinmal) {
         if (nr === 3) pruefe(sicht.knoepfe.length <= 6, 'Runde 3: höchstens 6 Knöpfe');
         pruefe(auf.art !== 'schritt' && auf.art !== 'ereignis' || sicht.knoepfe.some((k) => k.k === auf.knopf), 'Runde ' + nr + ': der richtige Knopf ist sichtbar (' + auf.knopf + ')');
         if (nr >= 2 && sicht.knoepfe.length >= 3) pruefe(sicht.knoepfe.some((k) => R.KNOEPFE[k.k].falsch || k.k !== auf.knopf), 'Runde ' + nr + ': nicht nur richtige Knöpfe');
+        // Wer den angesagten Knopf hat, ist zuständig: Niemand sonst darf ihn sehen
+        for (const m of g.mitglieder) {
+          if (m === wer || (auf.art === 'ereignis' && g.mitglieder.length && R.handyAnsicht(st, m, t).rt.r.knoepfe.some((k) => k.k === auf.knopf) && m !== g.r.hdm.person && g.r.rollen[m] !== 'L')) continue;
+          pruefe(!R.handyAnsicht(st, m, t).rt.r.knoepfe.some((k) => k.k === auf.knopf), 'Runde ' + nr + ': nur Zuständige sehen „' + auf.knopf + '“ (' + g.r.rollen[m] + ')');
+        }
         const lt = R.handyAnsicht(st, g.r.leitung, t).rt.r.tipp;
         if (auf.art === 'schritt') pruefe(lt && lt.selbst === (wer === g.r.leitung), 'Teamleitung: „selbst machen“ nur bei eigener Aufgabe');
         t += 3000;

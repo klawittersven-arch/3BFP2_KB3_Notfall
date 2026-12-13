@@ -136,7 +136,8 @@ zeigen vorher die Schleife „So geht’s“: Zuhören → Mein Knopf? → „Ve
 Notruf-Gespräch: Runde 1 falsche Antworten aus ganz anderen Zusammenhängen, Runde 2 passend zum Pflegeheim, aber klar gegen den Fall, Runde 3 glaubwürdig.
 Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
 Runde 2 „Fortgeschritten“ = 3 Knöpfe (nächste eigene Aufgaben + mindestens 1 falscher), Angehörige, Notruf parallel · Runde 3 „Profi“ = 6 Knöpfe (mindestens 2 falsche, im 2er-Raster), Angehörige + Wechsel.
-Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
+Alle Knöpfe passen ohne Scrollen auf ein Handy mit 360 × 640 (geprüft). Regel: Wer den angesagten Knopf hat, ist zuständig – niemand
+sieht Knöpfe für Aufgaben, die in dieser Runde jemand anderes macht; Ereignis-Knöpfe (Angehörige, Wechsel) sehen nur freie Personen. „Alle weg vom Patienten!“ ruft die Teamleitung selbst (kein Befehl an jemand anderen).
 AED: Die 2 Stellen sind rot markiert.
 Nach Runde 3 erscheint am Beamer „🏆 Siegerehrung starten“: Die Top 5 werden von Platz 5 bis 1 enthüllt (Trommelwirbel, Fanfare, Konfetti
 für Platz 1, „⏭ Schneller“ möglich), danach „📊 Zur Rangliste“.
