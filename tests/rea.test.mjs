@@ -198,7 +198,7 @@ spieleDurch(7, true);
   let a = R.aktuellerAuftrag(st, g);
   R.spielen(st, a.person, { typ: 'verstanden' }, 11000);
   const e2 = R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, 11000);
-  pruefe(e2.plus === 25 && e2.tempo === 15, 'mittel (8 s): +10 und +15');
+  pruefe(e2.plus === 10 + R.tempoBonus(8000) && R.tempoBonus(8000) === 17, 'mittel (8 s): +10 und +17');
   R.spielen(st, a.person, { typ: 'fertig', fehler: 2 }, 12000);
   pruefe(g.r.punkte.mini === 2 * R.PUNKTE.miniFehler, 'Notruf: 2 Fehler = −20');
   let t = 12000;
@@ -329,6 +329,20 @@ spieleDurch(7, true);
   for (let i = 0; i < 4000; i++) { if (R.botWuerfel('s' + i + ':' + (1797150000000 + i * 977) + 'botabc' + 'f', R.BOT_FEHLER.knopf)) k++; if (R.botWuerfel('botabcm' + (1797150000000 + i * 3001), R.BOT_FEHLER.mini)) m++; }
   pruefe(k / 4000 > 0.08 && k / 4000 < 0.16, 'Bot: etwa jeder 8. Knopf zuerst falsch (' + (100 * k / 4000).toFixed(1) + ' %)');
   pruefe(m / 4000 > 0.2 && m / 4000 < 0.3, 'Bot: Notruf/AED etwa jedes 4. Mal mit einem Fehler (' + (100 * m / 4000).toFixed(1) + ' %)');
+}
+
+/* ---------- Tempo-Bonus und Gleichstand ---------- */
+{
+  pruefe(R.tempoBonus(2000) === 30 && R.tempoBonus(3000) === 30 && R.tempoBonus(9000) === 15 && R.tempoBonus(15000) === 0 && R.tempoBonus(20000) === 0, 'Tempo-Bonus: 30 bis 3 s, 15 bei 9 s, 0 ab 15 s');
+  pruefe(R.tempoBonus(4000) === 28 && R.tempoBonus(4500) === 26, 'Tempo-Bonus fein abgestuft');
+  const st = R.neuerStand();
+  for (let i = 0; i < 8; i++) R.anmelden(st, 'gl' + String(i).padStart(7, '0'), 'G' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  const [a, b] = st.rt.gruppen;
+  a.ergebnisse = { 1: { punkte: 500, fertig: true, zeit: 100000 }, 2: { punkte: 500, fertig: true, zeit: 100000 }, 3: { punkte: 500, fertig: true, zeit: 100001 } };
+  b.ergebnisse = { 1: { punkte: 500, fertig: true, zeit: 100000 }, 2: { punkte: 500, fertig: true, zeit: 100000 }, 3: { punkte: 500, fertig: true, zeit: 100000 } };
+  const rl = R.rangliste(st);
+  pruefe(rl[0].id === b.id && rl[0].gleichstand && rl[1].gleichstand, 'Gleiche Punkte: schnellere Gesamtzeit gewinnt (1 ms reicht)');
 }
 
 /* ---------- Name doppelt ---------- */

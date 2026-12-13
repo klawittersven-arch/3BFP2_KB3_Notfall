@@ -127,8 +127,10 @@ während der AED-Analyse „Hände weg“ (Tippen kostet Punkte), beim Beatmen 6
 Herzdruckmassage“, wird die Fläche grün (▶ Weiterdrücken): Tippen dort zählt wie der Knopf „Sofort weiterdrücken“.
 Wendungen: Angehörige kommen nach Beginn der Herzdruckmassage (eine freie Person betreut sie, S. 818) · Wechsel beim Drücken nach 40 s
 (im Spiel verkürzt, in echt alle 2 Minuten; eine freie Person übernimmt).
-Punkte: Aufgabe +10, schnell (≤ 5 s ab Ansage) +30 bzw. ≤ 10 s +15, guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,
+Punkte: Aufgabe +10, Tempo-Bonus bis +30 (gemessen ab dem Moment, in dem die Aufgabe dran ist: bis 3 s +30, dann je Sekunde 2,5 weniger, ab 15 s 0), guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,
 Fehler bei Notruf/AED −10, Pause beim Drücken −2/s, Berühren während der Analyse −20.
+Gleiche Punkte: Es gewinnt das Team mit mehr geschafften Runden, dann mit der kürzeren Gesamtzeit (auf die Millisekunde), dann mit weniger falschen Knöpfen.
+Rangliste und Siegerehrung zeigen einen Gleichstand mit ⚖️ und der Zeit.
 Proberunde (vor Runde 1, Knopf „🧪 Proberunde vorbereiten“, zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe
 (Teamleitung: Ansprechen · 112 nur wählen · AED holen · 10-mal im Takt drücken). Nach 6 s zeigt das Handy der zuständigen Person
 „Die Teamleitung meint Sie!“ und lässt erst „Verstanden“, dann den Knopf leuchten; falsch tippen kostet schon −20. Beamer und Handys

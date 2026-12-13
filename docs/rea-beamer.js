@@ -480,7 +480,7 @@ function siegerehrung() {
         el('div', { class: 'e-platz', text: (PLATZ[k] || '') + ' Platz ' + (k + 1) }),
         el('div', { class: 'e-team', style: 'color:' + p.g.farbe, text: (p.g.emoji || '') + ' ' + (p.g.name || 'Gruppe ' + p.g.id) }),
         el('div', { class: 'e-namen', text: p.g.mitglieder.map((m) => n[m] || '?').join(' · ') }),
-        el('div', { class: 'e-punkte', text: '⭐ ' + p.z.punkte + ' Punkte' }),
+        el('div', { class: 'e-punkte' }, [el('span', { text: '⭐ ' + p.z.punkte + ' Punkte' }), p.z.gleichstand ? el('div', { class: 'e-zeit', text: '⚖️ Gleichstand – Zeit ' + mmss(p.z.zeit) }) : null]),
       ]);
       liste.prepend(karte);
       spannung.textContent = '';
@@ -518,9 +518,9 @@ function rangSeite(st) {
   const rt = st.rt;
   buehne.appendChild(el('h1', { text: '🏆 Rea-Team – Rangliste' }));
   if (!rt) { buehne.appendChild(el('p', { text: 'Noch keine Gruppen.' })); return; }
-  buehne.appendChild(el('p', { class: 'unter', text: 'Punkte: jede erledigte Aufgabe +10 · schnell umgesetzt bis +30 · guter Drucktakt bis +50 · Runde geschafft +50 · falscher Knopf −20 · Fehler bei Notruf/AED −10 · Pause beim Drücken −2 pro Sekunde · Berühren während der AED-Analyse −20' }));
+  buehne.appendChild(el('p', { class: 'unter', text: 'Punkte: jede erledigte Aufgabe +10 · Tempo-Bonus bis +30 (bis 3 s voll, ab 15 s nichts) · guter Drucktakt bis +50 · Runde geschafft +50 · falscher Knopf −20 · Fehler bei Notruf/AED −10 · Pause beim Drücken −2 pro Sekunde · Berühren während der AED-Analyse −20' }));
   const n = namen(st);
-  const tab = el('table', { class: 'rang' }, [el('tr', {}, ['', 'Gruppe', 'Runde 1', 'Runde 2', 'Runde 3', 'Gesamt'].map((t) => el('th', { text: t })))]);
+  const tab = el('table', { class: 'rang' }, [el('tr', {}, ['', 'Gruppe', 'Runde 1', 'Runde 2', 'Runde 3', 'Gesamt', 'Zeit'].map((t) => el('th', { text: t })))]);
   rt.rangliste.forEach((z, i) => {
     const g = rt.gruppen.find((x) => x.id === z.id);
     const zelle = (nr) => { const e = z.je[nr]; return e ? '⭐ ' + (e.punkte || 0) + (e.fertig ? '' : ' (nicht fertig)') : '–'; };
@@ -529,9 +529,11 @@ function rangSeite(st) {
       el('td', {}, [el('b', { style: 'color:' + g.farbe, text: (g.emoji || '') + ' ' + (g.name || 'Gruppe ' + g.id) + ' ' }), el('span', { class: 'klein', text: g.mitglieder.map((m) => n[m] || '?').join(', ') })]),
       el('td', { text: zelle(1) }), el('td', { text: zelle(2) }), el('td', { text: zelle(3) }),
       el('td', {}, [el('b', { text: '⭐ ' + z.punkte })]),
+      el('td', { class: z.gleichstand ? 'gleich' : '', text: mmss(z.zeit) + (z.gleichstand ? ' ⚖️' : '') }),
     ]));
   });
   buehne.appendChild(tab);
+  if (rt.rangliste.some((z) => z.gleichstand)) buehne.appendChild(el('p', { class: 'klein', text: '⚖️ Gleiche Punkte: Es gewinnt das Team mit der kürzeren Gesamtzeit.' }));
 }
 
 function o2Seite(st) {

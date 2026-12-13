@@ -81,7 +81,7 @@ export const MINI = { notruf: { art: 'notruf', block: false }, aed_kleben: { art
 
 // Punkte: Jede erledigte Aufgabe +10, schnell umgesetzt (ab Ansage bis zum richtigen Knopf) bis +30.
 export const PUNKTE = {
-  aufgabe: 10, tempo: [[5000, 30], [10000, 15]], falsch: -20, miniFehler: -10,
+  aufgabe: 10, tempoMax: 30, tempoVoll: 3000, tempoNull: 15000, falsch: -20, miniFehler: -10,
   pauseProS: -2, beruehrt: -20, taktMax: 50, geschafft: 50,
 };
 // Steigerung über die 3 Runden
@@ -537,7 +537,14 @@ export function punkteTeile(r) {
   return { ...p, takt: taktPunkte(r), geschafft: r.ende && !r.abgebrochen ? PUNKTE.geschafft : 0 };
 }
 export function punkteSumme(r) { const t = punkteTeile(r); return Object.values(t).reduce((a, b) => a + b, 0); }
-function tempoBonus(ms) { for (const [bis, p] of PUNKTE.tempo) if (ms <= bis) return p; return 0; }
+// Tempo-Bonus: gemessen ab dem Moment, in dem die Aufgabe dran ist (die Teamleitung sieht sie), bis zum richtigen Knopf.
+// Bis 3 s: +30, danach jede Sekunde 2,5 Punkte weniger, ab 15 s: 0. (Feine Abstufung, damit Gleichstände sehr selten sind.)
+export function tempoBonus(ms) {
+  const P = PUNKTE;
+  if (ms <= P.tempoVoll) return P.tempoMax;
+  if (ms >= P.tempoNull) return 0;
+  return Math.round(P.tempoMax * (1 - (ms - P.tempoVoll) / (P.tempoNull - P.tempoVoll)));
+}
 
 /* ---------- Was ist gerade dran? ---------- */
 // Ein Ereignis (Wechsel, Angehörige) geht vor dem nächsten Schritt.
@@ -960,10 +967,13 @@ export function rangliste(st) {
   const zeilen = st.rt.gruppen.map((g) => {
     let punkte = 0, runden = 0, zeit = 0;
     const je = {};
-    for (const nr of Object.keys(g.ergebnisse)) { if (Number(nr) === 0) continue; const e = g.ergebnisse[nr]; je[nr] = e; punkte += e.punkte || 0; zeit += e.zeit || 0; if (e.fertig) runden++; }
-    return { id: g.id, runden, punkte, zeit, je };
+    let fehler = 0;
+    for (const nr of Object.keys(g.ergebnisse)) { if (Number(nr) === 0) continue; const e = g.ergebnisse[nr]; je[nr] = e; punkte += e.punkte || 0; zeit += e.zeit || 0; if (e.fertig) runden++; fehler += e.teile ? -(e.teile.fehler || 0) / 20 : 0; }
+    return { id: g.id, runden, punkte, zeit, fehler, je };
   });
-  zeilen.sort((a, b) => (b.punkte - a.punkte) || (b.runden - a.runden) || (a.zeit - b.zeit));
+  // Gleiche Punkte: Es gewinnt das Team mit mehr geschafften Runden, dann mit der kürzeren Gesamtzeit (auf die Millisekunde), dann mit weniger falschen Knöpfen
+  zeilen.sort((a, b) => (b.punkte - a.punkte) || (b.runden - a.runden) || (a.zeit - b.zeit) || (a.fehler - b.fehler));
+  zeilen.forEach((z) => { z.gleichstand = zeilen.some((x) => x !== z && x.punkte === z.punkte); });
   return zeilen;
 }
 

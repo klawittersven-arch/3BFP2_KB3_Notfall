@@ -99,3 +99,5 @@
 .gruppe .m.bot{color:#5D6D7E;font-style:italic}
 .gruppe .mini-knopf{flex:none;border:1px solid #C8D6E5;background:#fff;border-radius:8px;padding:0 6px;font-size:14px;line-height:22px;cursor:pointer;margin:0;width:auto}
 .gruppe .bot-dazu{margin-top:6px;font-size:14px;padding:4px 8px;border-radius:8px;border:1px dashed #5D6D7E;background:#F4F8FC;cursor:pointer;width:auto}
+.rang td.gleich{font-weight:800;color:#7F6000}
+.ehrung-karte .e-zeit{font-size:15px;font-weight:700;color:#33475B;text-align:right}

@@ -474,7 +474,7 @@ function rtSpielen(daten) {
 }
 function plusText(p) { return p > 0 ? '+' + p : p < 0 ? '−' + Math.abs(p) : ''; }
 function feedbackText(f) {
-  if (f.art === 'gut') return '✔ Richtig! ' + plusText(f.plus || 0) + ' Punkte' + (f.tempo >= 30 ? ' ⚡ sehr schnell!' : f.tempo > 0 ? ' ⚡ schnell!' : '');
+  if (f.art === 'gut') return '✔ Richtig! ' + plusText(f.plus || 0) + ' Punkte' + (f.tempo >= 25 ? ' ⚡ sehr schnell!' : f.tempo > 0 ? ' ⚡ schnell!' : '');
   if (f.art === 'gesperrt') return 'Erst die Anweisung abwarten und „Verstanden“ tippen.';
   if (f.art === 'warten') return 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.';
   if (f.art === 'laeuft') return 'Warten Sie: Der AED wird gerade angeschlossen.';
