@@ -670,18 +670,20 @@ function notrufBauen(r) {
     const chat = el('div', { class: 'chat' });
     verlauf.slice(-2).forEach((b) => chat.appendChild(el('div', { class: 'blase ' + b.wer, text: b.text })));
     if (i >= fragen.length) {
-      chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: „Danke. Bleiben Sie ruhig, Hilfe ist unterwegs.“ Die Leitstelle beendet das Gespräch.' }));
+      const schluss = fragen[fragen.length - 1].danach || '„Danke. Bleiben Sie ruhig, Hilfe ist unterwegs.“';
+      chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: ' + schluss }));
       inhalt.appendChild(chat);
-      inhalt.appendChild(el('p', { class: 'klein', text: 'Richtig: Erst auflegen, wenn die Leitstelle das Gespräch beendet (Warten auf Rückfragen).' }));
+      inhalt.appendChild(el('p', { class: 'klein', text: 'Richtig: Nicht selbst auflegen – Warten auf Rückfragen.' }));
       inhalt.appendChild(el('button', { class: 'verstanden', text: '✔ Zurück zum Team', onclick: miniSenden }));
       return;
     }
     const f = fragen[i];
-    if (falsch) chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: „Das hilft mir so nicht weiter. Bitte noch einmal.“ (−10 Punkte)' }));
+    if (falsch) chat.appendChild(el('div', { class: 'blase ls falsch', text: 'Leitstelle: ' + (f.falsch || '„Das hilft mir so nicht weiter. Bitte noch einmal.“') + ' (−10 Punkte)' }));
     chat.appendChild(el('div', { class: 'blase ls', text: 'Leitstelle: ' + f.frage }));
     inhalt.appendChild(chat);
+    inhalt.appendChild(el('div', { class: 'klein', style: 'font-weight:700;margin-top:6px', text: 'Was sagen Sie?' }));
     const ant = el('div', { class: 'antworten' });
-    mischen(f.antworten.map((t, k) => ({ t, k }))).forEach((x) => ant.appendChild(el('button', { text: x.t, onclick: () => {
+    mischen(f.antworten.map((t, k) => ({ t, k }))).forEach((x) => ant.appendChild(el('button', { text: '„' + x.t + '“', onclick: () => {
       if (x.k === 0) { verlauf.push({ wer: 'ls', text: 'Leitstelle: ' + f.frage }, { wer: 'ich', text: 'Sie: „' + x.t + '“' }); vibrieren(20); gespraech(i + 1, false); }
       else { M.fehler++; vibrieren([80, 60, 80]); gespraech(i, true); }
     } })));

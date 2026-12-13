@@ -110,7 +110,10 @@ function notrufGespraech(o) {
     { frage: '„Was ist passiert?“', antworten: o.was },
     { frage: '„Wie viele Personen sind betroffen?“', antworten: o.wieviele },
     { frage: '„Welche Verletzungen sehen Sie?“', antworten: o.verletzungen || ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Starke Blutung am Kopf. Wir legen einen Verband an.', 'Das weiß ich nicht. Das soll der Notarzt ansehen.'] },
-    { frage: '„' + o.unterwegs + '“ – Was machen Sie jetzt?', antworten: ['Ich warte, ob die Leitstelle noch Fragen hat.', o.auflegen1, o.auflegen2] },
+    // Letzte Frage: Alle Antworten sind wörtliche Rede. Richtig ist, nicht selbst aufzulegen (Warten auf Rückfragen).
+    { frage: '„' + o.unterwegs + '“', antworten: ['Gut, ich bleibe dran und warte, ob Sie noch Fragen haben.', o.auflegen1, o.auflegen2],
+      falsch: '„Nein! Bitte bleiben Sie …“ 📵 Die Verbindung ist unterbrochen. Die Leitstelle ruft zurück: „Bitte legen Sie nicht auf, bevor ich das Gespräch beende!“',
+      danach: '„Gut. Stellen Sie Ihr Handy auf Freisprechen und helfen Sie Ihrem Team.“' },
   ];
 }
 
@@ -130,7 +133,7 @@ export const RUNDEN = [
       was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Mein Fahrrad ist weg. Ich glaube, es wurde gestohlen.', 'Mein Hund ist weggelaufen und kommt nicht zurück.'],
       wieviele: ['Eine Person ist betroffen: Frau Maler, 71 Jahre.', 'Ein ganzer Schulbus mit 40 Kindern.', 'Niemand. Ich wollte nur fragen, wie spät es ist.'],
       verletzungen: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Mein Auto hat einen platten Reifen.', 'Mein Handy-Display ist kaputt.'],
-      unterwegs: 'Rettungsdienst und Notarzt sind unterwegs.', auflegen1: 'Ich lege auf und bestelle mir eine Pizza.', auflegen2: 'Ich lege auf und mache erst einmal Pause.',
+      unterwegs: 'Rettungsdienst und Notarzt sind unterwegs.', auflegen1: 'Alles klar, vielen Dank, bis später. Ich lege dann jetzt auf.', auflegen2: 'Tschüss! Ich lege jetzt auf und mache erst mal eine Pause.',
     }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Frau Maler reagiert nicht.' },
@@ -160,7 +163,7 @@ export const RUNDEN = [
       was: ['Ein Bewohner ist bewusstlos und reagiert nicht.', 'Ein Bewohner hat sich verschluckt und hustet kräftig.', 'Ein Bewohner hat Bauchweh und möchte sich hinlegen.'],
       wieviele: ['Eine Person ist betroffen: Herr Brenner, 84 Jahre.', 'Drei Bewohner sind gleichzeitig vom Stuhl gefallen.', 'Alle Bewohner im Speisesaal sind plötzlich krank.'],
       verletzungen: ['Keine sichtbaren Verletzungen. Mein Team hilft schon.', 'Er hat sich das Knie gestoßen und sitzt wieder am Tisch.', 'Er hat sich den Finger geklemmt und schimpft laut.'],
-      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück in den Speisesaal.', auflegen2: 'Ich lege auf und rufe schnell seine Ehefrau an.',
+      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Alles klar, vielen Dank, bis später. Ich lege dann jetzt auf.', auflegen2: 'Danke! Dann lege ich jetzt auf und rufe noch seine Ehefrau an.',
     }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Herr Brenner reagiert nicht.' },
@@ -188,7 +191,7 @@ export const RUNDEN = [
       wo: ['Pflegeheim Sonnenhalde, Wohnbereich 1, im Bad von Frau Lutz.', 'Bei uns im Heim, im Bad! Bitte kommen Sie ganz schnell!', 'Frau Lutz, 79 Jahre alt, sie wohnt hier bei uns im Heim.'],
       was: ['Eine Bewohnerin ist bewusstlos und reagiert nicht.', 'Eine Bewohnerin ist im Bad gestürzt. Mehr wissen wir nicht.', 'Eine Bewohnerin hat Fieber und ist heute sehr müde.'],
       wieviele: ['Eine Person ist betroffen: Frau Lutz, 79 Jahre.', 'Das kann ich nicht sagen, hier ist es sehr hektisch.', 'Zwei Personen: Frau Lutz und eine Pflegekraft.'],
-      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Ich lege sofort auf und laufe zurück ins Bad.', auflegen2: 'Ich lege auf und rufe schnell ihren Sohn an.',
+      unterwegs: 'Der Rettungsdienst ist unterwegs.', auflegen1: 'Alles klar, vielen Dank, bis später. Ich lege dann jetzt auf.', auflegen2: 'Danke! Dann lege ich jetzt auf und rufe noch ihren Sohn an.',
     }),
     schritte: [
       { rolle: 'L', knopf: 'ansprechen', info: 'Frau Lutz reagiert nicht.' },
