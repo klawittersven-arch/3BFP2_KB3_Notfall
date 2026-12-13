@@ -5,7 +5,7 @@
  * Solange die Beamer-Seite auf „Start“ steht, gilt der Teil aus dem QR-Code; schaltet die Lehrkraft am Beamer
  * weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3 (?teil=o2) bleibt immer bei Sauerstoff. */
 import { TAG, TAKT } from './rea-inhalte.js';
-import { ROLLEN, RUNDEN, KLASSEN, klasseName } from './rea-spiel.js';
+import { ROLLEN, RUNDEN, KLASSEN, klasseName, rundeDaten } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 import { o2Zeigen } from './rea-o2.js';
 
@@ -481,6 +481,17 @@ function feedbackText(f) {
   return '✘ Das war nicht richtig: ' + plusText(f.plus || -20) + ' Punkte.';
 }
 
+// „So geht’s“: Die Schleife, nach der jede Runde funktioniert
+function schleifeKarte(leitung) {
+  const schritte = leitung
+    ? [['🧭', 'Laut „Ich leite!“ sagen und tippen.'], ['📣', 'Ihr Handy zeigt die nächste Aufgabe: laut ansagen.'], ['👂', 'Warten, bis jemand laut „Verstanden!“ sagt.'], ['👆', 'Niemand meldet sich? Dann ist es Ihre eigene Aufgabe: selbst tippen.'], ['🔁', 'Die nächste Aufgabe ansagen.']]
+    : [['👂', 'Zuhören: Was sagt die Teamleitung?'], ['🔍', 'Passt die Aufgabe zu einem Knopf auf Ihrem Handy?'], ['👍', 'Ja? Laut „Verstanden!“ sagen und „Verstanden“ tippen.'], ['👆', 'Ihren Knopf tippen und die Aufgabe machen.'], ['🔁', 'Wieder zuhören. Passt nichts? Dann nichts tippen!']];
+  return el('div', { class: 'schleife' }, [
+    el('div', { class: 'schleife-titel', text: leitung ? 'So geht’s für die Teamleitung' : 'So geht’s' }),
+    el('ol', {}, schritte.map(([e, t]) => el('li', {}, [el('span', { class: 's-emoji', text: e }), el('span', { text: t })]))),
+  ]);
+}
+
 // Hinweis für die Teamleitung zu Beginn jeder Runde
 function leitungHinweis() {
   return el('div', { class: 'tipp leitung-hinweis' }, [
@@ -602,7 +613,7 @@ function miniHolen(r) {
   const key = r.nr + ':' + r.mini.art + ':' + r.mini.seit;
   if (mini && mini.key === key) return mini.el;
   mini = { key, fehler: 0, gesendet: false, neu: true };
-  mini.el = r.mini.art === 'notruf' ? notrufBauen(r) : aedBauen();
+  mini.el = r.mini.art === 'notruf' ? notrufBauen(r) : r.mini.art === 'takt' ? taktBauen() : aedBauen();
   return mini.el;
 }
 function miniSenden() {
@@ -615,7 +626,7 @@ function miniSenden() {
 const HOERER_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="#fff" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
 function notrufBauen(r) {
   const M = mini;
-  const fragen = (RUNDEN[r.nr - 1] || RUNDEN[0]).notruf;
+  const fragen = (rundeDaten(r.nr) || RUNDEN[0]).notruf;
   const box = el('div', { class: 'mini' });
   box.appendChild(el('div', { class: 'minititel', text: 'Notruf 112 absetzen' }));
   const inhalt = el('div');
@@ -638,6 +649,14 @@ function notrufBauen(r) {
     inhalt.appendChild(gross);
   }
   function anrufen() {
+    if (nummer === '112' && r.stufe && r.stufe.notrufKurz) {
+      // Proberunde: nur wählen, kein Gespräch
+      inhalt.innerHTML = '';
+      inhalt.appendChild(el('div', { class: 'rueck gut', text: '✔ Richtig: 112! Sie sind verbunden.' }));
+      inhalt.appendChild(el('p', { class: 'klein', text: 'In den echten Runden sprechen Sie jetzt mit der Leitstelle.' }));
+      inhalt.appendChild(el('button', { class: 'verstanden', text: '✔ Zurück zum Team', onclick: miniSenden }));
+      return;
+    }
     if (nummer === '112') { gespraech(0, null); return; }
     M.fehler++;
     const m = nummer === '110' ? '110 ist die Polizei. Für Rettungsdienst und Notarzt: 112.' : 'Falsche Nummer. Der Notruf für Rettungsdienst und Notarzt ist 112.';
@@ -669,6 +688,32 @@ function notrufBauen(r) {
     inhalt.appendChild(ant);
   }
   waehlen('');
+  return box;
+}
+
+// Proberunde: 10-mal im Takt drücken (wie später bei der Herzdruckmassage)
+function taktBauen() {
+  const box = el('div', { class: 'mini' });
+  box.appendChild(el('div', { class: 'minititel', text: '🫀 Herzdruckmassage üben' }));
+  box.appendChild(el('p', { text: 'Tippen Sie 10-mal im Takt auf die Fläche und zählen Sie laut mit. In den echten Runden drücken Sie so die ganze Zeit.' }));
+  const zahl = el('span', { class: 'padzahl', text: '0' });
+  const sub = el('span', { class: 'padsub', text: 'von 10' });
+  const knopf = el('button', { class: 'pad' }, [zahl, sub]);
+  const info = el('div', { class: 'padinfo', text: 'Ziel: 100–120 pro Minute' });
+  let n = 0, letzt = 0;
+  const iv = [];
+  knopf.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!mini || mini.gesendet) return;
+    const t = Date.now();
+    if (letzt && t - letzt < 1500) { iv.push(t - letzt); if (iv.length > 4) iv.shift(); }
+    letzt = t; n++;
+    zahl.textContent = String(n);
+    vibrieren(8);
+    if (iv.length >= 2) { const f = Math.round(60000 / (iv.reduce((a, b) => a + b, 0) / iv.length)); info.textContent = f + ' pro Minute · ' + (f < 98 ? 'schneller!' : f > 122 ? 'langsamer!' : 'gut ✔'); }
+    if (n >= 10) { info.textContent = '✔ Super! So geht die Herzdruckmassage.'; miniSenden(); }
+  });
+  box.appendChild(el('div', { class: 'padbox' }, [knopf, info]));
   return box;
 }
 
@@ -732,23 +777,24 @@ function rtZeigen() {
     el('p', { class: 'klein', style: 'margin:8px 0 0', text: 'Ihr Team: ' + g.mitglieder.map((m) => m.name).join(', ') }),
   ]);
   const r = rt.r;
-  if (!r || !rt.runde) {
+  if (!r || rt.runde == null) {
     app.appendChild(kopf);
-    app.appendChild(el('section', { class: 'karte mitte' }, [el('p', { text: 'Setzen Sie sich zu Ihrer Gruppe. Gleich geht es los.' })]));
+    app.appendChild(el('section', { class: 'karte mitte' }, [el('p', { text: 'Setzen Sie sich zu Ihrer Gruppe. Gleich geht es los.' }), schleifeKarte(false)]));
     return;
   }
   const rolle = ROLLEN[r.rolle] || ROLLEN.H;
   const rollenBox = el('div', { class: 'rolle ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name }), el('p', { text: rolle.kurz })]);
   if (r.start == null) {
     // vorbereitet: Bild, Lage, Rolle
-    const R = RUNDEN[r.nr - 1];
+    const R = rundeDaten(r.nr);
     app.appendChild(el('section', { class: 'karte' }, [
-      el('h2', { text: 'Runde ' + r.nr + (R ? ': ' + R.ort : '') }),
-      R ? el('img', { class: 'bildkarte', src: R.bild, alt: '' }) : null,
+      el('h2', { text: r.nr === 0 ? '🧪 Proberunde' : 'Runde ' + r.nr + (R ? ': ' + R.ort : '') }),
+      R && R.bild ? el('img', { class: 'bildkarte', src: R.bild, alt: '' }) : null,
       R ? el('p', { text: R.lage }) : null,
       rollenBox,
+      r.nr === 0 ? schleifeKarte(r.rolle === 'L') : null,
       el('p', { class: 'klein', text: r.rolle === 'L' ? 'Wichtig: Sagen Sie zu Beginn laut „Ich leite!“ und tippen Sie den Knopf. Danach zeigt Ihr Handy, was Sie ansagen. Sagen Sie jede Aufgabe laut an. Achtung: Sie gehören selbst zum Rettungsteam. Manche Aufgaben machen die anderen, manche machen Sie selbst. Das müssen Sie selbst erkennen.' : 'Wichtig: Wenn die Teamleitung „Ich leite!“ sagt, antworten Sie laut „Verstanden!“ und tippen. Danach hören Sie genau zu: Passt die Aufgabe zu Ihnen? Dann sagen Sie laut „Verstanden!“, tippen „Verstanden“ und dann den richtigen Knopf.' }),
-      r.stufe ? el('div', { class: 'stufe' }, [el('b', { text: 'Runde ' + r.nr + ' – ' + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]) : null,
+      r.stufe ? el('div', { class: 'stufe' }, [el('b', { text: (r.nr === 0 ? '' : 'Runde ' + r.nr + ' – ') + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]) : null,
       el('p', { class: 'klein', text: '⭐ Punkte: Jede erledigte Aufgabe +10. Schnell umgesetzt: bis zu +30 extra. Falscher Knopf: −20.' }),
       el('p', { class: 'hinweis', style: 'margin-top:10px', text: 'Die Lehrkraft startet die Runde am Beamer.' }),
     ]));
@@ -756,18 +802,19 @@ function rtZeigen() {
   }
   if (r.ende) {
     const e = rt.ergebnisse && rt.ergebnisse[r.nr];
-    const R = RUNDEN[r.nr - 1];
+    const R = rundeDaten(r.nr);
     const t = r.teile || (e && e.teile) || null;
     const zeile = (txt, w) => (w ? el('li', {}, [el('span', { text: txt }), el('b', { class: w > 0 ? 'pos' : 'neg', text: plusText(w) })]) : null);
     app.appendChild(el('section', { class: 'karte mitte' }, [
       el('div', { class: 'gross-emoji', text: r.abgebrochen ? '⏹️' : '✅' }),
-      el('h2', { text: r.abgebrochen ? 'Runde beendet' : 'Geschafft!' }),
+      el('h2', { text: r.abgebrochen ? 'Runde beendet' : r.nr === 0 ? 'Proberunde geschafft!' : 'Geschafft!' }),
       e ? el('p', { html: '⭐ <b>' + e.punkte + ' Punkte</b> · Zeit: ' + mmss(e.zeit) }) : null,
       t ? el('ul', { class: 'punkteliste' }, [
         zeile('Aufgaben', t.aufgaben), zeile('Tempo-Bonus ⚡', t.tempo), zeile('Guter Drucktakt', t.takt), zeile('Runde geschafft', t.geschafft),
         zeile('Falsche Knöpfe', t.fehler), zeile('Fehler bei Notruf und AED', t.mini), zeile('Pausen beim Drücken', t.pause), zeile('Berührt während der Analyse', t.beruehrt),
       ]) : null,
       R && !r.abgebrochen ? el('p', { text: R.schluss }) : null,
+      r.nr === 0 ? el('p', { class: 'klein', text: 'Die Proberunde zählt nicht für die Rangliste.' }) : null,
       el('p', { class: 'klein', text: 'Die Rangliste sehen Sie am Beamer.' }),
     ]));
     return;
@@ -775,9 +822,8 @@ function rtZeigen() {
   // Start: „Ich leite!“ – „Verstanden!“
   if (r.angetreten === false) {
     const box = el('section', { class: 'karte mitte' });
-    box.appendChild(el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Start' }), el('span', { text: '⏱ ' + mmss(jetzt() - r.start) })]));
+    box.appendChild(el('div', { class: 'uhrzeile' }, [el('span', { text: (r.nr === 0 ? 'Proberunde' : 'Runde ' + r.nr) + ' · Start' }), el('span', { text: '⏱ ' + mmss(jetzt() - r.start) })]));
     box.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
-    if (r.stufe) box.appendChild(el('div', { class: 'stufe', style: 'text-align:left' }, [el('b', { text: 'Runde ' + r.nr + ' – ' + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]));
     if (rtFeedback && rtFeedback.bis > Date.now()) {
       box.appendChild(el('div', { class: 'rueck schlecht', text: 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.' }));
       setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, rtFeedback.bis - Date.now() + 50);
@@ -803,6 +849,9 @@ function rtZeigen() {
     const feed0 = el('ul', { class: 'feed' });
     r.meldungen.slice().reverse().slice(0, 3).forEach((m) => feed0.appendChild(el('li', { class: m.art, text: m.text })));
     box.appendChild(feed0);
+    // Stufe und „So geht’s“ unter den Start-Knöpfen
+    if (r.stufe) box.appendChild(el('div', { class: 'stufe', style: 'text-align:left' }, [el('b', { text: (r.nr === 0 ? '' : 'Runde ' + r.nr + ' – ') + r.stufe.name + ': ' }), el('span', { text: r.stufe.text })]));
+    if (r.nr === 0) box.appendChild(schleifeKarte(r.rolle === 'L'));
     app.appendChild(box);
     const uhr0 = box.querySelector('.uhrzeile');
     uhrTimer = setInterval(() => { uhr0.lastChild.textContent = '⏱ ' + mmss(jetzt() - r.start); }, 500);
@@ -810,7 +859,7 @@ function rtZeigen() {
   }
   // Runde läuft
   const sek = el('section', { class: 'karte' });
-  const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: 'Runde ' + r.nr + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt }), el('span', { text: '' })]);
+  const uhr = el('div', { class: 'uhrzeile' }, [el('span', { text: (r.nr === 0 ? 'Probe' : 'Runde ' + r.nr) + ' · Schritt ' + Math.min(r.schritt + 1, r.gesamt) + '/' + r.gesamt }), el('span', { text: '' })]);
   sek.appendChild(uhr);
   sek.appendChild(el('div', { class: 'rolle schmal ' + r.rolle }, [el('div', { class: 'r-name', text: rolle.emoji + ' Sie: ' + rolle.name })]));
   if (rtFeedback && rtFeedback.bis > Date.now()) {
@@ -823,7 +872,7 @@ function rtZeigen() {
   if (druecke) sek.appendChild(padHolen(r));
   const feed = el('ul', { class: 'feed' });
   r.meldungen.slice().reverse().slice(0, 2).forEach((m) => feed.appendChild(el('li', { class: m.art }, [el('span', { text: m.text }), m.plus ? el('b', { class: 'plus ' + (m.plus > 0 ? 'pos' : 'neg'), text: ' ' + plusText(m.plus) }) : null])));
-  if (!r.meldungen.length) feed.appendChild(el('li', { class: 'wendung', text: (RUNDEN[r.nr - 1] || {}).lage || 'Los geht’s!' }));
+  if (!r.meldungen.length) feed.appendChild(el('li', { class: 'wendung', text: (rundeDaten(r.nr) || {}).lage || 'Los geht’s!' }));
   sek.appendChild(feed);
   let tippBox = null;
   if (r.mini) {
@@ -837,12 +886,22 @@ function rtZeigen() {
     sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') }, r.knoepfe.map((k) => el('button', { text: k.text, 'data-k': k.k, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
   } else {
     const frei = r.frei > jetzt();
-    if (!frei) sek.appendChild(el('button', { class: 'verstanden' + (druecke ? ' klein' : ''), text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
+    // Proberunde: Hilfe Schritt für Schritt
+    let zeigeVerstanden = false, zeigeKnopf = false;
+    if (r.hilfe) {
+      const meins = r.hilfe.meins && r.hilfe.ab && jetzt() >= r.hilfe.ab;
+      zeigeVerstanden = meins && !frei; zeigeKnopf = meins && frei;
+      sek.appendChild(el('div', { class: 'hilfe' + (meins ? ' meins' : '') }, [el('span', { text: meins
+        ? (frei ? '👆 Jetzt tippen Sie Ihren Knopf.' : '👉 Die Teamleitung meint Sie! Sagen Sie laut „Verstanden!“ und tippen Sie.')
+        : '👂 Hören Sie zu: Was sagt die Teamleitung? Passt es zu Ihrem Knopf? Dann „Verstanden!“ – sonst nichts tippen.' })]));
+      if (r.hilfe.meins && r.hilfe.ab && jetzt() < r.hilfe.ab) setTimeout(() => { if (s.modul === 'rt') rtZeigen(); }, r.hilfe.ab - jetzt() + 50);
+    }
+    if (!frei) sek.appendChild(el('button', { class: 'verstanden' + (druecke ? ' klein' : '') + (zeigeVerstanden ? ' hervor' : ''), text: '👍 Verstanden!', onclick: () => { vibrieren(20); rtSpielen({ typ: 'verstanden' }); } }));
     const leiste2 = el('div', { class: 'freileiste', style: 'width:' + (frei ? 100 : 0) + '%' });
     if (frei) sek.appendChild(el('p', { class: 'ok', style: 'margin:8px 0 0', text: 'Jetzt den richtigen Knopf tippen:' }));
     if (frei) sek.appendChild(leiste2);
     if (r.stufe && r.stufe.nurNaechster) sek.appendChild(el('p', { style: 'margin:10px 0 0;font-weight:700', text: r.knoepfe.length ? 'Ihre nächste Aufgabe:' : 'Gerade keine Aufgabe für Sie. Hören Sie gut zu.' }));
-    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
+    sek.appendChild(el('div', { class: 'knoepfe' + (druecke ? ' kompakt' : '') + (frei ? '' : ' gesperrt') }, r.knoepfe.map((k) => el('button', { class: zeigeKnopf ? 'hervor' : '', text: k.text, onclick: () => rtSpielen({ typ: 'knopf', knopf: k.k }) }))));
     if (frei) {
       const bis = r.frei;
       const t = () => { const rest = bis - jetzt(); leiste2.style.width = Math.max(0, 100 * rest / 15000) + '%'; if (rest <= 0 && s.modul === 'rt') rtZeigen(); };

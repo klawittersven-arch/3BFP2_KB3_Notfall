@@ -29,7 +29,7 @@
 <header>
   <h1>🧪 Rea-Team allein testen</h1>
   <button id="b-gruppen">🎲 Team neu auslosen</button>
-  <button id="b-runde" class="haupt">▶ Runde 1 starten</button>
+  <button id="b-runde" class="haupt">▶ Proberunde starten</button>
   <button id="b-stopp">⏹ Runde beenden</button>
   <button id="b-neu">↺ Von vorn</button>
   <span id="status">Die 4 Handys melden sich an …</span>
@@ -127,7 +127,7 @@ function lehrer(k) { R.lehrer(st, k, Date.now()); verteilen(); }
 const bGruppen = document.getElementById('b-gruppen'), bRunde = document.getElementById('b-runde'), bStopp = document.getElementById('b-stopp');
 bGruppen.onclick = () => { if (st.phase !== 'rt') R.lehrer(st, { typ: 'phase', phase: 'rt' }, Date.now()); lehrer({ typ: 'einteilen' }); };
 bRunde.onclick = () => {
-  const nr = st.rt ? (st.rt.vorbereitet ? st.rt.runde : (st.rt.runde || 0) + 1) : 1;
+  const nr = st.rt ? (st.rt.vorbereitet ? st.rt.runde : (st.rt.runde == null ? 0 : st.rt.runde + 1)) : 0;   // 0 = Proberunde
   if (nr > R.RUNDEN.length) { lehrer({ typ: 'phase', phase: 'rtergebnis' }); return; }
   if (!st.rt || !st.rt.vorbereitet) R.lehrer(st, { typ: 'runde', nr }, Date.now());
   lehrer({ typ: 'start' });
@@ -156,17 +156,18 @@ function kopfZeigen() {
   if (!rt || !rt.gruppen.length) { status.textContent = 'Alle angemeldet. Losen Sie ein Team aus.'; bRunde.disabled = true; return; }
   if (rt.laeuft) {
     const fertig = r && r.ende;
-    status.textContent = fertig ? 'Runde ' + rt.runde + ' geschafft! Beenden Sie die Runde.' : 'Runde ' + rt.runde + ' läuft: Die Teamleitung (gelb) gibt Anweisungen, die anderen tippen „Verstanden“ und den richtigen Knopf.';
+    const wort = rt.runde === 0 ? 'Proberunde' : 'Runde ' + rt.runde;
+    status.textContent = fertig ? wort + ' geschafft! Beenden Sie die Runde.' : wort + ' läuft: Die Teamleitung (gelb) gibt Anweisungen, die anderen tippen „Verstanden“ und den richtigen Knopf.';
     bRunde.disabled = true;
     bStopp.textContent = fertig ? '✔ Runde abschließen' : '⏹ Runde beenden';
     return;
   }
   bStopp.textContent = '⏹ Runde beenden';
-  const naechste = rt.vorbereitet ? rt.runde : (rt.runde || 0) + 1;
+  const naechste = rt.vorbereitet ? rt.runde : (rt.runde == null ? 0 : rt.runde + 1);
   bRunde.disabled = false;
   if (naechste > R.RUNDEN.length) { bRunde.textContent = '🏆 Rangliste zeigen'; status.textContent = 'Alle 3 Runden gespielt.'; return; }
-  bRunde.textContent = '▶ Runde ' + naechste + ' starten';
-  status.textContent = 'Bereit für Runde ' + naechste + ' (' + R.RUNDEN[naechste - 1].ort + ').';
+  bRunde.textContent = naechste === 0 ? '▶ Proberunde starten' : '▶ Runde ' + naechste + ' starten';
+  status.textContent = naechste === 0 ? 'Bereit für die Proberunde (zum Üben).' : 'Bereit für Runde ' + naechste + ' (' + R.RUNDEN[naechste - 1].ort + ').';
 }
 setInterval(kopfZeigen, 1000);
 </script>

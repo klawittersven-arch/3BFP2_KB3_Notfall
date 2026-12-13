@@ -88,7 +88,10 @@ export const PUNKTE = {
 //   Runde 1 „Einstieg“: Jede Person sieht nur ihren nächsten Knopf. Keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit.
 //   Runde 2 „Fortgeschritten“: Alle eigenen Knöpfe der Runde + 2 falsche. Neu: Angehörige kommen; Notruf läuft parallel.
 //   Runde 3 „Profi“: Alle Knöpfe der Rolle, viele falsche. Neu: Wechsel beim Drücken.
+const PROBE_HILFE_MS_ZAHL = 6000;
 export const STUFEN = {
+  0: { name: 'Proberunde', nurNaechster: true, falsche: 0, angehoerige: false, wechsel: false, notrufParallel: false, notrufKurz: true, probe: true, selbstMs: PROBE_HILFE_MS_ZAHL,
+    text: 'Zum Üben (zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe. Das Handy hilft Ihnen Schritt für Schritt. Falsch tippen kostet aber schon Punkte!' },
   1: { name: 'Einstieg', nurNaechster: true, falsche: 0, angehoerige: false, wechsel: false, notrufParallel: false,
     text: 'Zum Reinkommen: Sie sehen immer nur Ihren nächsten Knopf. Hören Sie gut zu, wann er dran ist.' },
   2: { name: 'Fortgeschritten', falsche: 2, angehoerige: true, wechsel: false, notrufParallel: true,
@@ -201,6 +204,23 @@ export const RUNDEN = [
     ],
   },
 ];
+
+// Proberunde (vor Runde 1, zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe, die Handys helfen Schritt für Schritt.
+export const PROBE = {
+  nr: 0, ort: 'Proberunde im Aufenthaltsraum', person: 'Herr Albers', bild: null, probe: true,
+  lage: 'Proberunde zum Üben: Herr Albers (80) sitzt im Aufenthaltsraum im Sessel und reagiert nicht. Jede Person hat genau eine Aufgabe.',
+  schluss: 'Gut gemacht! So funktioniert jede Runde. Gleich beginnt Runde 1.',
+  notrufFertig: '{X} hat 112 angerufen. Der Rettungsdienst kommt.',
+  schritte: [
+    { rolle: 'L', knopf: 'ansprechen', info: 'Herr Albers reagiert nicht.' },
+    { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an.' },
+    { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
+    { rolle: 'H', knopf: 'begleiten', nurMitH: true, info: '{H} begleitet die anderen Bewohnerinnen und Bewohner aus dem Raum.' },
+    { rolle: 'D', knopf: 'hdm_start', info: '{D} hat 10-mal im Takt gedrückt. Die Proberunde ist geschafft!' },
+  ],
+};
+export const PROBE_HILFE_MS = 6000;       // Proberunde: nach so vielen Sekunden zeigt das Handy, wer gemeint ist
+export function rundeDaten(nr) { return nr === 0 ? PROBE : RUNDEN[nr - 1]; }
 
 export const WECHSEL_TEXT = { vorher: 'Wendung: {P} drückt schon lange und wird müde. Die Herzdruckmassage muss gewechselt werden – ohne Pause! (Im Spiel geht das schneller – in echt wird alle 2 Minuten gewechselt.)', info: '{X} übernimmt die Herzdruckmassage ohne Pause. {Q} ruht sich kurz aus.' };
 
@@ -342,7 +362,7 @@ export function einteilen(st, ids) {
   let pos = 0;
   const tiere = mischen(TIERE.map((t, i) => i));
   groessen.forEach((gr, i) => { gruppen.push({ id: BUCHSTABEN[i], tier: tiere[i], mitglieder: reihe.slice(pos, pos + gr), leitungen: [], ergebnisse: {}, r: null }); pos += gr; });
-  st.rt = { gruppen, runde: 0, laeuft: false, startUm: null, vorbereitet: false };
+  st.rt = { gruppen, runde: null, laeuft: false, startUm: null, vorbereitet: false };
   return st.rt;
 }
 
@@ -407,7 +427,7 @@ function knoepfeFuer(rolle, rollenAlle) {
 
 function schritteFuer(runde, g, rollen) {
   const mitH = Object.values(rollen || g.r.rollen).includes('H');
-  return RUNDEN[runde - 1].schritte.filter((s) => !s.nurMitH || mitH);
+  return rundeDaten(runde).schritte.filter((s) => !s.nurMitH || mitH);
 }
 
 // Knöpfe je Stufe: Runde 3 alle Knöpfe der Rolle, sonst nur die eigenen Aufgaben dieser Runde (+ falsche)
@@ -439,7 +459,7 @@ function naechsterKnopf(r, g, id) {
 }
 
 export function rundeVorbereiten(st, nr) {
-  if (!st.rt || nr < 1 || nr > RUNDEN.length) return false;
+  if (!st.rt || !Number.isInteger(nr) || nr < 0 || nr > RUNDEN.length) return false;
   st.rt.runde = nr; st.rt.laeuft = false; st.rt.startUm = null; st.rt.vorbereitet = true;
   for (const g of st.rt.gruppen) {
     const v = rollenVerteilen(g);
@@ -562,7 +582,7 @@ function knopfGeben(r, id, knopf) {
 function ereignisPruefen(st, g, jetzt) {
   const r = g.r;
   if (!r || r.ende || r.ereignis || r.aktion || r.angetreten === false) return false;
-  const R = RUNDEN[r.nr - 1];
+  const R = rundeDaten(r.nr);
   const stufe = STUFEN[r.nr] || STUFEN[3];
   if (r.ereignisWartet === 'angehoerige' && stufe.angehoerige) {
     const alle = g.mitglieder.filter((m) => r.rollen[m] && r.rollen[m] !== 'L' && m !== r.hdm.person);
@@ -646,7 +666,7 @@ export function spielen(st, id, a, jetzt) {
     r.punkte.aufgaben += PUNKTE.aufgabe; r.punkte.tempo += tempo;
     const plus = PUNKTE.aufgabe + tempo;
     if (auf.art === 'ereignis') {
-      const R = RUNDEN[r.nr - 1];
+      const R = rundeDaten(r.nr);
       let text;
       if (auf.ereignis === 'wechsel') {
         const alt = r.hdm.person;
@@ -665,8 +685,9 @@ export function spielen(st, id, a, jetzt) {
     }
     const sch = auf.sch;
     r.zeiten[r.schritt] = dt;
-    const mini = MINI[a.knopf];
-    const blockiert = mini && (mini.block || (mini.art === 'notruf' && !(STUFEN[r.nr] || STUFEN[3]).notrufParallel));
+    const stufe = STUFEN[r.nr] || STUFEN[3];
+    const mini = MINI[a.knopf] || (stufe.probe && a.knopf === 'hdm_start' ? { art: 'takt', block: true } : null);
+    const blockiert = mini && (mini.block || (mini.art === 'notruf' && !stufe.notrufParallel));
     if (blockiert) {                           // AED (und Notruf in Runde 1): Das Team wartet
       r.aktion = { id, knopf: a.knopf, art: mini.art, seit: jetzt };
       melden2(r, namenErsetzen(sch.beginn || sch.info, st, g), 'ok', plus);
@@ -676,7 +697,7 @@ export function spielen(st, id, a, jetzt) {
     if (a.knopf === 'hdm_start') {
       r.hdm.an = true; r.hdm.person = id; r.hdm.letzter = jetzt; r.hdm.haendeWeg = false;
       knopfGeben(r, id, 'weiterdruecken');
-      if (!r.angehoerigeGemacht && RUNDEN[r.nr - 1].angehoerige && (STUFEN[r.nr] || STUFEN[3]).angehoerige) r.ereignisWartet = 'angehoerige';
+      if (!r.angehoerigeGemacht && rundeDaten(r.nr).angehoerige && (STUFEN[r.nr] || STUFEN[3]).angehoerige) r.ereignisWartet = 'angehoerige';
     }
     if (a.knopf === 'beatmen' && r.hdm.an && !r.hdm.haendeWeg) r.hdm.pauseBis = jetzt + BEATMEN_PAUSE_MS;
     if (a.knopf === 'weiterdruecken') { r.hdm.haendeWeg = false; r.hdm.letzter = jetzt; }
@@ -702,7 +723,7 @@ function miniFertig(st, g, id, a, jetzt) {
     const sch = schritteFuer(r.nr, g)[r.schritt];
     if (art === 'aed' && r.hdm.an) r.hdm.haendeWeg = true;     // AED analysiert: Hände weg!
     const name = st.personen[id] ? st.personen[id].name : 'Jemand';
-    const info = art === 'notruf' ? namenErsetzen(RUNDEN[r.nr - 1].notrufFertig, st, g, { X: name }) : null;
+    const info = art === 'notruf' ? namenErsetzen(rundeDaten(r.nr).notrufFertig, st, g, { X: name }) : null;
     const fertig = schrittFertig(st, g, sch, jetzt, fehler ? PUNKTE.miniFehler * fehler : 0, info);
     return { ok: true, ergebnis: 'fertig', fertig };
   }
@@ -710,7 +731,7 @@ function miniFertig(st, g, id, a, jetzt) {
     delete r.laufend[id];
     r.punkte.mini += PUNKTE.miniFehler * fehler;
     const name = st.personen[id] ? st.personen[id].name : 'Jemand';
-    melden2(r, namenErsetzen(RUNDEN[r.nr - 1].notrufFertig, st, g, { X: name }), 'ok', fehler ? PUNKTE.miniFehler * fehler : 0);
+    melden2(r, namenErsetzen(rundeDaten(r.nr).notrufFertig, st, g, { X: name }), 'ok', fehler ? PUNKTE.miniFehler * fehler : 0);
     ereignisPruefen(st, g, jetzt);
     return { ok: true, ergebnis: 'fertig' };
   }
@@ -739,7 +760,7 @@ function druckMelden(st, g, id, a, jetzt) {
     r.beruehrt += beruehrt;
     r.punkte.beruehrt = PUNKTE.beruehrt * r.beruehrt;
     const name = st.personen[id] ? st.personen[id].name : 'Jemand';
-    melden2(r, name + ' hat ' + RUNDEN[r.nr - 1].person + ' während der AED-Analyse berührt!', 'falsch', PUNKTE.beruehrt * beruehrt);
+    melden2(r, name + ' hat ' + rundeDaten(r.nr).person + ' während der AED-Analyse berührt!', 'falsch', PUNKTE.beruehrt * beruehrt);
     geaendert = true;
   }
   if (ereignisPruefen(st, g, jetzt)) geaendert = true;
@@ -759,7 +780,7 @@ export function rangliste(st) {
   const zeilen = st.rt.gruppen.map((g) => {
     let punkte = 0, runden = 0, zeit = 0;
     const je = {};
-    for (const nr of Object.keys(g.ergebnisse)) { const e = g.ergebnisse[nr]; je[nr] = e; punkte += e.punkte || 0; zeit += e.zeit || 0; if (e.fertig) runden++; }
+    for (const nr of Object.keys(g.ergebnisse)) { if (Number(nr) === 0) continue; const e = g.ergebnisse[nr]; je[nr] = e; punkte += e.punkte || 0; zeit += e.zeit || 0; if (e.fertig) runden++; }
     return { id: g.id, runden, punkte, zeit, je };
   });
   zeilen.sort((a, b) => (b.punkte - a.punkte) || (b.runden - a.runden) || (a.zeit - b.zeit));
@@ -784,7 +805,7 @@ function rtFuerHandy(st, id, jetzt) {
       nr: r.nr, rolle, leitung: r.leitung,
       team: g.mitglieder.map((m) => ({ id: m, name: st.personen[m] ? st.personen[m].name : '?', rolle: r.rollen[m] })),
       knoepfe: knoepfeAnzeigen(r, g, id).map((k) => ({ k, text: KNOEPFE[k].text })),
-      stufe: { nr: r.nr, name: (STUFEN[r.nr] || STUFEN[3]).name, text: (STUFEN[r.nr] || STUFEN[3]).text, nurNaechster: !!(STUFEN[r.nr] || {}).nurNaechster },
+      stufe: { nr: r.nr, name: (STUFEN[r.nr] || STUFEN[3]).name, text: (STUFEN[r.nr] || STUFEN[3]).text, nurNaechster: !!(STUFEN[r.nr] || {}).nurNaechster, probe: !!(STUFEN[r.nr] || {}).probe, notrufKurz: !!(STUFEN[r.nr] || {}).notrufKurz },
       frei: r.frei[id] || 0, start: r.start, ende: r.ende, punkte: punkteSumme(r), schritt: r.schritt, gesamt: schritte.length,
       meldungen: r.meldungen.slice(-6), aed: r.aed, seit: r.seit, abgebrochen: !!r.abgebrochen,
       angetreten: r.angetreten !== false, ichLeite: !!r.ichLeite, ichBestaetigt: !!(r.bestaetigt && r.bestaetigt[id]),
@@ -801,7 +822,12 @@ function rtFuerHandy(st, id, jetzt) {
     if (rolle === 'L' && r.start != null && !r.ende && r.angetreten !== false) {
       const auf = auftrag(r, g);
       if (r.aktion) aus.r.tipp = { ab: r.aktion.seit, text: KNOEPFE[r.aktion.knopf].text, warten: true };
-      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text, selbstAb: zustaendig(r, g, id, auf) ? auf.seit + SELBST_HINWEIS_MS : null };
+      else if (auf) aus.r.tipp = { ab: auf.seit, text: KNOEPFE[auf.knopf].text, selbstAb: zustaendig(r, g, id, auf) ? auf.seit + ((STUFEN[r.nr] || {}).selbstMs || SELBST_HINWEIS_MS) : null };
+    }
+    // Proberunde: Nach ein paar Sekunden zeigt das Handy der zuständigen Person, dass sie gemeint ist
+    if ((STUFEN[r.nr] || {}).probe && rolle !== 'L' && r.start != null && !r.ende && r.angetreten !== false) {
+      const auf = auftrag(r, g);
+      aus.r.hilfe = { ab: auf ? auf.seit + PROBE_HILFE_MS : null, meins: !!(auf && !r.aktion && zustaendig(r, g, id, auf)) };
     }
   }
   return aus;

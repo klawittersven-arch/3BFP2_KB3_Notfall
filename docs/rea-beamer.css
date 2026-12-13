@@ -47,3 +47,11 @@
 .jacke-bild{width:46%;max-height:58vh;object-fit:contain;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#FFF8EC}
 .jacke-rechts{flex:1;min-width:0}
 .jacke-rechts .phase{font-size:30px}
+.schleife-beamer{background:#F4F8FC;border:2px solid #C8D6E5;border-radius:18px;padding:12px 16px;margin:6px 0 12px}
+.schleife-reihe{display:flex;align-items:stretch;justify-content:center;gap:8px}
+.schleife-schritt{flex:1;max-width:220px;background:#fff;border-radius:14px;padding:8px 10px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:2px}
+.schleife-schritt .s-emoji{font-size:34px;line-height:1.1}
+.schleife-schritt b{font-size:20px;color:#1F4E78}
+.schleife-schritt span{font-size:15px;color:#33475B}
+.schleife-pfeil{align-self:center;font-size:28px;color:#2E75B6}
+.schleife-leitung{margin-top:8px;text-align:center;font-size:17px;font-weight:700;color:#1F4E78}

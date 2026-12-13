@@ -128,6 +128,10 @@ Wendungen: Angehörige kommen nach Beginn der Herzdruckmassage (eine freie Perso
 (im Spiel verkürzt, in echt alle 2 Minuten; eine freie Person übernimmt).
 Punkte: Aufgabe +10, schnell (≤ 5 s ab Ansage) +30 bzw. ≤ 10 s +15, guter Drucktakt bis +50, Runde geschafft +50; falscher Knopf −20,
 Fehler bei Notruf/AED −10, Pause beim Drücken −2/s, Berühren während der Analyse −20.
+Proberunde (vor Runde 1, Knopf „🧪 Proberunde vorbereiten“, zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe
+(Teamleitung: Ansprechen · 112 nur wählen · AED holen · 10-mal im Takt drücken). Nach 6 s zeigt das Handy der zuständigen Person
+„Die Teamleitung meint Sie!“ und lässt erst „Verstanden“, dann den Knopf leuchten; falsch tippen kostet schon −20. Beamer und Handys
+zeigen vorher die Schleife „So geht’s“: Zuhören → Mein Knopf? → „Verstanden!“ → Knopf tippen → wieder zuhören.
 Steigerung: Runde 1 „Einstieg“ = jede Person sieht nur ihren nächsten Knopf, keine falschen Knöpfe, keine Wendungen, Notruf ohne Parallel-Arbeit ·
 Runde 2 „Fortgeschritten“ = alle eigenen Knöpfe der Runde + 2 falsche, Angehörige, Notruf parallel · Runde 3 „Profi“ = alle Knöpfe der Rolle, Angehörige + Wechsel.
 AED: Die 2 Stellen sind rot markiert. Teamleitung: Ist eine Aufgabe ihre eigene, kommt nach 15 s der Hinweis „Das ist Ihre eigene Aufgabe“.

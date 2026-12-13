@@ -7,7 +7,7 @@ import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
 // Lesbare Namen für „Häufige Fehler“ bei AB 3
 const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
 for (const f of O2.flow.faelle) O2_NAMEN[f.id] = 'Flowmeter: ' + f.patient + (f.loesung === 'arzt' ? ' (Ärztin informieren)' : '');
-import { RUNDEN, ROLLEN, KNOEPFE, STUFEN, KLASSEN, KLASSEN_SCHLUESSEL, klasseName } from './rea-spiel.js';
+import { RUNDEN, ROLLEN, KNOEPFE, STUFEN, KLASSEN, KLASSEN_SCHLUESSEL, klasseName, rundeDaten } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 
 const C = window.CONFIG;
@@ -265,6 +265,19 @@ function taktErgebnis(st) {
   if (ohne.length) buehne.appendChild(el('p', { class: 'klein', text: 'Noch ohne Ergebnis: ' + ohne.map((p) => p.name).join(', ') }));
 }
 
+/* ---------- Rea-Team: So geht's (Schleife) ---------- */
+function schleifeBeamer() {
+  const schritte = [['👂', 'Zuhören', 'Was sagt die Teamleitung?'], ['🔍', 'Mein Knopf?', 'Passt die Aufgabe zu einem Knopf auf meinem Handy?'],
+    ['👍', '„Verstanden!“', 'Laut sagen und tippen'], ['👆', 'Knopf tippen', 'und die Aufgabe machen'], ['🔁', 'Wieder zuhören', 'Passt nichts? Nichts tippen!']];
+  const reihe = el('div', { class: 'schleife-reihe' });
+  schritte.forEach(([e, t, u], i) => {
+    reihe.appendChild(el('div', { class: 'schleife-schritt' }, [el('div', { class: 's-emoji', text: e }), el('b', { text: t }), el('span', { text: u })]));
+    if (i < schritte.length - 1) reihe.appendChild(el('div', { class: 'schleife-pfeil', text: '➜' }));
+  });
+  return el('div', { class: 'schleife-beamer' }, [reihe,
+    el('div', { class: 'schleife-leitung', text: '🧭 Teamleitung: laut „Ich leite!“ – Aufgaben laut ansagen – meldet sich niemand, ist es die eigene Aufgabe.' })]);
+}
+
 /* ---------- Jacke (nur Beamer, 2 Minuten) ---------- */
 function jackeStopp() { if (b.jacke) { clearInterval(b.jacke.timer); b.jacke = null; } tonStopp(); }
 function jackeSeite() {
@@ -316,22 +329,28 @@ function rtSeite(st) {
     buehne.appendChild(el('button', { class: 'gross', text: '🎲 Teams auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
     return;
   }
+  // Runde 0 = Proberunde. rt.runde ist null, solange noch keine Runde vorbereitet wurde.
   const nr = rt.runde;
-  const R = nr ? RUNDEN[nr - 1] : null;
-  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: nr ? '👥 Rea-Team – Runde ' + nr + ': ' + R.ort : '👥 Rea-Team – Teams' }), nr && STUFEN[nr] ? el('div', { class: 'unter', text: 'Stufe „' + STUFEN[nr].name + '“: ' + STUFEN[nr].text }) : null]), qrKlein()]);
+  const aktiv = nr > 0 || (nr === 0 && (rt.vorbereitet || rt.laeuft || rt.gruppen.some((g) => g.r && g.r.nr === 0)));
+  const R = aktiv ? rundeDaten(nr) : null;
+  const titel = !aktiv ? '👥 Rea-Team – Teams' : nr === 0 ? '👥 Rea-Team – 🧪 Proberunde' : '👥 Rea-Team – Runde ' + nr + ': ' + R.ort;
+  const kopf = el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: titel }), aktiv && STUFEN[nr] ? el('div', { class: 'unter', text: (nr === 0 ? '' : 'Stufe „' + STUFEN[nr].name + '“: ') + STUFEN[nr].text }) : null]), qrKlein()]);
   buehne.appendChild(kopf);
+  // Vor Runde 1 und in der Proberunde: So geht's (die Schleife)
+  if (!aktiv || nr === 0) buehne.appendChild(schleifeBeamer());
   const knoepfe = el('div', { class: 'reihe' });
   if (!rt.laeuft) {
-    if (!nr) knoepfe.appendChild(el('button', { text: '🎲 Neu auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
+    if (!aktiv) knoepfe.appendChild(el('button', { text: '🎲 Neu auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
+    knoepfe.appendChild(el('button', { class: nr === 0 && rt.vorbereitet ? 'an' : '', text: '🧪 Proberunde vorbereiten', onclick: () => lehrer({ typ: 'runde', nr: 0 }) }));
     for (let i = 1; i <= RUNDEN.length; i++) knoepfe.appendChild(el('button', { class: nr === i && rt.vorbereitet ? 'an' : '', text: 'Runde ' + i + ' vorbereiten', onclick: () => lehrer({ typ: 'runde', nr: i }) }));
-    if (rt.vorbereitet) knoepfe.appendChild(el('button', { class: 'gross', style: 'margin:0', text: '▶ Runde ' + nr + ' starten', onclick: () => lehrer({ typ: 'start' }) }));
+    if (rt.vorbereitet) knoepfe.appendChild(el('button', { class: 'gross', style: 'margin:0', text: nr === 0 ? '▶ Proberunde starten' : '▶ Runde ' + nr + ' starten', onclick: () => lehrer({ typ: 'start' }) }));
   } else {
     const alleFertig = rt.gruppen.every((g) => !g.r || g.r.ende);
     knoepfe.appendChild(el('button', { class: alleFertig ? 'gross' : '', style: 'margin:0', text: alleFertig ? '✔ Runde abschließen' : '⏹ Runde beenden', onclick: () => lehrer({ typ: 'stopp' }) }));
   }
   buehne.appendChild(knoepfe);
   if (rt.vorbereitet && !rt.laeuft && R) {
-    buehne.appendChild(el('img', { class: 'rundenbild', src: R.bild, alt: '' }));
+    if (R.bild) buehne.appendChild(el('img', { class: 'rundenbild', src: R.bild, alt: '' }));
     buehne.appendChild(el('p', { class: 'lage', text: R.lage }));
   }
   const raster = el('div', { class: 'gruppen' });
@@ -365,7 +384,7 @@ function rtSeite(st) {
   if (nr && rt.gruppen.some((g) => g.r && g.r.ende)) {
     const f = {}, z = {};
     for (const g of rt.gruppen) if (g.r) {
-      const schritte = RUNDEN[nr - 1].schritte;
+      const schritte = rundeDaten(nr).schritte;
       for (const i of Object.keys(g.r.fehler || {})) { const k = (schritte[i] || {}).knopf; if (k) f[k] = (f[k] || 0) + g.r.fehler[i]; }
       for (const i of Object.keys(g.r.zeiten || {})) { const k = (schritte[i] || {}).knopf; if (k) z[k] = (z[k] || 0) + g.r.zeiten[i]; }
     }

@@ -200,6 +200,54 @@ spieleDurch(7, true);
   pruefe(R.taktPunkte(g.r) === 0 || R.taktPunkte(g.r) <= 50, 'Takt-Punkte höchstens 50');
 }
 
+/* ---------- Proberunde (Runde 0) ---------- */
+{
+  const st = R.neuerStand();
+  for (let i = 0; i < 4; i++) R.anmelden(st, 'prb' + String(i).padStart(6, '0'), 'Q' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  pruefe(st.rt.runde === null, 'vor der Proberunde: keine Runde');
+  pruefe(R.lehrer(st, { typ: 'runde', nr: 0 }, 0) && st.rt.runde === 0, 'Proberunde vorbereitet');
+  R.lehrer(st, { typ: 'start' }, 0);
+  const g = st.rt.gruppen[0], l = g.r.leitung;
+  R.spielen(st, l, { typ: 'ichleite' }, 0);
+  for (const m of g.mitglieder) if (m !== l) R.spielen(st, m, { typ: 'verstanden' }, 0);
+  for (const m of g.mitglieder) pruefe(R.handyAnsicht(st, m, 0).rt.r.knoepfe.length <= 1, 'Proberunde: höchstens ein Knopf');
+  // Hilfe erst nach 6 s, nur für die zuständige Person
+  let t = 0, falschGetestet = false;
+  for (let k = 0; k < 10 && !g.r.ende; k++) {
+    const a = R.aktuellerAuftrag(st, g);
+    if (g.r.rollen[a.person] !== 'L') {
+      const h = R.handyAnsicht(st, a.person, t).rt.r.hilfe;
+      pruefe(h && h.meins && h.ab === g.r.seit + R.PROBE_HILFE_MS, 'Hilfe für die zuständige Person');
+      const andere = g.mitglieder.find((m) => m !== a.person && g.r.rollen[m] !== 'L');
+      if (andere) pruefe(!R.handyAnsicht(st, andere, t).rt.r.hilfe.meins, 'keine Hilfe für andere');
+      if (!falschGetestet && andere && R.handyAnsicht(st, andere, t).rt.r.knoepfe.length) {
+        const k2 = R.handyAnsicht(st, andere, t).rt.r.knoepfe[0].k;
+        R.spielen(st, andere, { typ: 'verstanden' }, t);
+        const vor = R.punkteSumme(g.r);
+        const e = R.spielen(st, andere, { typ: 'knopf', knopf: k2 }, t);
+        pruefe(e.ergebnis === 'falsch' && R.punkteSumme(g.r) === vor + R.PUNKTE.falsch, 'Proberunde: falscher Moment kostet sofort 20 Punkte');
+        falschGetestet = true;
+      }
+    } else {
+      pruefe(R.handyAnsicht(st, l, t).rt.r.tipp.selbstAb === g.r.seit + R.PROBE_HILFE_MS, 'Teamleitung: Hinweis „eigene Aufgabe“ schon nach 6 s');
+    }
+    t += 2000;
+    if (g.r.rollen[a.person] !== 'L') R.spielen(st, a.person, { typ: 'verstanden' }, t);
+    const e = R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, t);
+    pruefe(e.ergebnis === 'richtig', 'Probe-Schritt ' + a.knopf);
+    if (a.knopf === 'notruf') pruefe(e.mini === 'notruf' && g.r.aktion, 'Proberunde: Notruf, Team wartet');
+    if (a.knopf === 'hdm_start') pruefe(e.mini === 'takt' && g.r.aktion && !g.r.hdm.an, 'Proberunde: 10-mal im Takt drücken');
+    if (e.mini) R.spielen(st, a.person, { typ: 'fertig', fehler: 0 }, t + 500);
+  }
+  pruefe(!!g.r.ende && g.ergebnisse[0] && g.ergebnisse[0].fertig, 'Proberunde geschafft');
+  pruefe(falschGetestet, 'falscher Knopf getestet');
+  pruefe(R.rangliste(st)[0].punkte === 0 && R.rangliste(st)[0].runden === 0, 'Proberunde zählt nicht für die Rangliste');
+  R.lehrer(st, { typ: 'stopp' }, t + 1000);
+  R.lehrer(st, { typ: 'runde', nr: 1 }, t + 2000);
+  pruefe(g.r.nr === 1 && g.r.leitung !== l, 'Runde 1: andere Teamleitung als in der Proberunde');
+}
+
 /* ---------- Name doppelt ---------- */
 {
   const st = R.neuerStand();
