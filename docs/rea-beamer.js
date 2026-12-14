@@ -202,17 +202,30 @@ function tagSeite(st) {
   const liste = el('div', { class: 'liste' });
   for (const p of st.personen) {
     const t = p.tag;
-    const text = !t ? 'noch nicht begonnen' : t.status === 'fertig' ? 'fertig' : t.status === 'pause' ? '⏸️ Lesepause' : 'Karte ' + Math.min(10, t.karte + 1) + '/10 ' + '❤️'.repeat(t.herzen);
+    const text = !t ? 'noch nicht begonnen' : t.status === 'fertig' ? 'fertig' : t.status === 'pause' ? '⏸️ Pause'
+      : t.wdh ? '🔁 Wiederholung – noch ' + t.wdh : 'Karte ' + Math.min(10, t.karte + 1) + '/10' + (t.herzen != null ? ' ' + '❤️'.repeat(t.herzen) : '');
     liste.appendChild(el('div', { class: 'person' + (t && t.status === 'fertig' ? ' fertig' : t && t.status === 'pause' ? ' pause' : '') + (p.online ? '' : ' aus'), onclick: () => personMenue(p) }, [el('span', { text: platz[p.id] || '' }), el('span', { class: 'n', text: p.name }), el('span', { class: 'st', text })]));
   }
-  // häufige Fehler je Karte
+  // häufige Fehler je Karte: wie viele SuS hatten die Karte beim ersten Versuch falsch (Richtig/Falsch bzw. Grund)?
+  const begonnen = st.personen.filter((p) => p.tag).length;
   const zaehl = {};
-  for (const p of st.personen) if (p.tag && p.tag.fehler) for (const k of Object.keys(p.tag.fehler)) { const id = k.replace(/[ab]$/, ''); zaehl[id] = (zaehl[id] || 0) + p.tag.fehler[k]; }
-  const top = Object.keys(zaehl).sort((a, c) => zaehl[c] - zaehl[a]).slice(0, 5);
+  for (const p of st.personen) {
+    const f = (p.tag && p.tag.fehler) || {};
+    const ids = new Set(Object.keys(f).map((k) => k.replace(/[ab]$/, '')));
+    for (const id of ids) {
+      const z = zaehl[id] || (zaehl[id] = { personen: 0, a: 0, b: 0 });
+      z.personen++; if (f[id + 'a']) z.a++; if (f[id + 'b']) z.b++;
+    }
+  }
+  const top = Object.keys(zaehl).sort((a, c) => zaehl[c].personen - zaehl[a].personen).slice(0, 5);
   const fl = el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.length ? top.map((id) => {
-    const k = TAG.karten.find((x) => x.id === id);
-    return el('div', { class: 'zeile' }, [el('span', { text: (k ? k.zeit + ': ' + k.text.slice(0, 60) + (k.text.length > 60 ? ' …' : '') : id) }), el('b', { text: zaehl[id] + '×' })]);
-  }) : [el('p', { class: 'klein', text: 'Noch keine Fehler.' })]));
+    const k = TAG.karten.find((x) => x.id === id), z = zaehl[id];
+    return el('div', { class: 'zeile' }, [
+      el('span', {}, [document.createTextNode(k ? k.zeit + ': ' + (k.kurz || (k.text.slice(0, 60) + (k.text.length > 60 ? ' …' : ''))) : id),
+        el('small', { class: 'fehlerteile', text: 'Richtig/Falsch: ' + z.a + ' · Grund: ' + z.b })]),
+      el('b', { text: z.personen + ' von ' + begonnen }),
+    ]);
+  }) : [el('p', { class: 'klein', text: 'Noch keine Fehler.' })]).concat([el('p', { class: 'klein', text: 'Gezählt: SuS mit Fehler beim ersten Versuch.' })]));
   buehne.appendChild(el('div', { class: 'zwei' }, [liste, fl]));
 }
 

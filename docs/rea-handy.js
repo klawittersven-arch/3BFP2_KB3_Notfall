@@ -146,7 +146,7 @@ function autoAnmelden() {
 }
 /* Nach neuer Anmeldung den Stand vom Handy wieder an den Beamer schicken */
 function fortschrittNachmelden() {
-  if (s.tag && (s.tag.i > 0 || s.tag.fertig)) tagMelden(s.tag.fertig ? 'fertig' : 'arbeitet');
+  if (s.tag) { tagStand(); if (s.tag.pos > 0 || s.tag.durchgang > 1 || s.tag.fertig) tagMelden(s.tag.fertig ? 'fertig' : 'arbeitet'); }
 }
 
 function verbinden() {
@@ -219,123 +219,132 @@ function zeigen(neu) {
 }
 
 /* ==================== Christins Tag ==================== */
-function tagNeu() { return { i: 0, stufe: 'rf', herzen: TAG.herzen, warnungen: 0, pauseBis: 0, pauseArt: '', fertig: false, reihen: {}, wahlRF: null, wahlGrund: null, fehlerNeu: [] }; }
+// 10 Karten der Reihe nach; vor der ersten 12-Uhr-Karte eine Merkkarte (wie der Merkkasten auf dem AB).
+// Keine Strafen: Antwortknöpfe sind nur kurz grau (Lesezeit). Falsch beantwortete Karten kommen am Ende noch einmal,
+// bis alle stimmen. Fehler meldet nur der erste Durchgang (für die Beamer-Anzeige „x von y SuS“).
+const INFO_VOR = TAG.karten.findIndex((k) => k.zeit === '12 Uhr');
+function tagNeu() { return { v: 2, reihe: TAG.karten.map((_, i) => i), pos: 0, durchgang: 1, falsch: [], infoGesehen: false, stufe: 'rf', fertig: false, reihen: {}, wahlRF: null, wahlGrund: null, fehlerNeu: [] }; }
+function tagStand() {   // alten Stand (Version mit Herzen) übernehmen
+  const alt = s.tag;
+  if (!alt || alt.v === 2) return;
+  const t = tagNeu();
+  t.reihen = alt.reihen || {};
+  if (alt.fertig) t.fertig = true;
+  else { t.pos = Math.max(0, Math.min(TAG.karten.length - 1, Number(alt.i) || 0)); t.infoGesehen = t.pos > INFO_VOR; }
+  s.tag = t; speichern();
+}
 
 function tagMelden(status) {
   const t = s.tag;
   const f = t.fehlerNeu.splice(0);
-  melden({ teil: 'tag', karte: t.fertig ? 10 : t.i, herzen: t.herzen, status, fehler: f });
+  const erst = t.durchgang === 1 && !t.fertig;
+  melden({ teil: 'tag', karte: erst ? t.pos : 10, wdh: erst || t.fertig ? 0 : t.reihe.length - t.pos, status, fehler: f });
+}
+
+// Knöpfe kurz grau mit Ladebalken – keine Warnung, keine Pause
+function sperren(knoepfe, ms) {
+  const balken = el('div', { class: 'lesebalken' }, [el('span', { style: 'animation-duration:' + ms + 'ms' })]);
+  for (const k of knoepfe) { k.disabled = true; k.classList.add('gesperrt'); }
+  setTimeout(() => { for (const k of knoepfe) { k.disabled = false; k.classList.remove('gesperrt'); } balken.classList.add('fertig'); }, ms);
+  return balken;
+}
+
+function merkListe() {
+  return el('div', { class: 'merkschritte' }, TAG.info12.schritte.map(([kopf, text]) => el('p', {}, [el('b', { text: kopf + ': ' }), document.createTextNode(text)])));
+}
+
+function tagInfo() {
+  const t = s.tag;
+  const weiter = el('button', { class: 'gross', text: 'Verstanden – weiter', onclick: () => { t.infoGesehen = true; speichern(); tagZeigen(); window.scrollTo(0, 0); } });
+  app.appendChild(el('h1', { text: TAG.titel, style: 'font-size:22px;margin:8px 0 0' }));
+  app.appendChild(el('section', { class: 'karte' }, [
+    el('div', { class: 'fortschritt' }, [el('span', { text: 'Wichtig vor Karte ' + (INFO_VOR + 1) })]),
+    el('h2', { text: '📋 ' + TAG.info12.titel }),
+    el('p', { style: 'font-size:17px', text: TAG.info12.einleitung }),
+    merkListe(),
+    sperren([weiter], TAG.sperreInfo),
+    weiter,
+  ]));
 }
 
 function tagZeigen() {
   if (!s.tag) { s.tag = tagNeu(); speichern(); tagMelden('arbeitet'); }
+  tagStand();
   const t = s.tag;
   app.innerHTML = '';
-  if (t.pauseBis > Date.now()) return tagPause();
   if (t.fertig) return tagFertig();
-  const karte = TAG.karten[t.i];
+  if (t.durchgang === 1 && t.pos === INFO_VOR && !t.infoGesehen) return tagInfo();
+  const ki = t.reihe[t.pos];
+  const karte = TAG.karten[ki];
   if (!t.reihen[karte.id]) { t.reihen[karte.id] = mischen([0, 1, 2]); speichern(); }
-  const kopf = el('div', { class: 'fortschritt' }, [el('span', { text: 'Karte ' + (t.i + 1) + ' von ' + TAG.karten.length }), el('span', { class: 'herzen', text: '❤️'.repeat(t.herzen) + '🤍'.repeat(TAG.herzen - t.herzen) })]);
-  const box = el('section', { class: 'karte' }, [
-    kopf,
-    el('img', { class: 'bildkarte', src: karte.bild, alt: '' }),
-    el('span', { class: 'zeitchip', text: karte.zeit }),
-    el('p', { style: 'font-size:18px;margin:6px 0 0', text: karte.text }),
-  ]);
+  const links = t.durchgang === 1 ? 'Karte ' + (t.pos + 1) + ' von ' + TAG.karten.length : '🔁 Noch einmal: ' + (t.pos + 1) + ' von ' + t.reihe.length;
+  const kopf = el('div', { class: 'fortschritt' }, [el('span', { text: links })]);
+  const box = el('section', { class: 'karte' }, [kopf]);
+  if (t.durchgang > 1 && t.stufe === 'rf') box.appendChild(el('p', { class: 'wdh-hinweis', text: 'Diese Karte war noch nicht ganz richtig. Lesen Sie in Ruhe und versuchen Sie es noch einmal.' }));
+  box.appendChild(el('img', { class: 'bildkarte', src: karte.bild, alt: '' }));
+  box.appendChild(el('span', { class: 'zeitchip', text: karte.zeit }));
+  box.appendChild(el('p', { style: 'font-size:18px;margin:6px 0 0', text: karte.text }));
+  if (karte.zeit === '12 Uhr') box.appendChild(el('details', { class: 'merk' }, [el('summary', { text: '📋 Merkkarte: Prüfen – Rufen – Drücken' }), merkListe()]));
   app.appendChild(el('h1', { text: TAG.titel, style: 'font-size:22px;margin:8px 0 0' }));
   app.appendChild(box);
-  const gezeigt = Date.now();
-  const warn = el('p', { class: 'warnung' });
-
-  function zuSchnell(mindestText) {
-    if (Date.now() - gezeigt >= lesezeit(mindestText)) return false;
-    t.warnungen++;
-    warn.textContent = 'Zu schnell! Lesen Sie erst alles in Ruhe. (' + t.warnungen + ' von 3)';
-    if (t.warnungen >= 3) { t.warnungen = 0; t.pauseBis = Date.now() + 15000; t.pauseArt = 'schnell'; speichern(); tagMelden('pause'); tagZeigen(); }
-    return true;
-  }
-  function herzWeg() {
-    t.herzen--;
-    vibrieren(200);
-    if (t.herzen <= 0) {
-      t.pauseBis = Date.now() + 20000; t.pauseArt = 'herzen';
-      speichern(); tagMelden('pause');
-      return true;
-    }
-    return false;
-  }
 
   if (t.stufe === 'rf') {
     box.appendChild(el('h2', { class: 'frage', style: 'margin-top:12px', text: karte.frage || TAG.frageRichtigFalsch }));
     const wahl = (w) => {
-      if (zuSchnell(karte.text + ' ' + (karte.frage || TAG.frageRichtigFalsch))) return;
       t.wahlRF = w;
-      if (w !== karte.loesung) { t.fehlerNeu.push(karte.id + 'a'); if (herzWeg()) { tagZeigen(); return; } }
+      if (w !== karte.loesung) { if (t.durchgang === 1) t.fehlerNeu.push(karte.id + 'a'); vibrieren(200); }
       t.stufe = 'grund'; speichern(); tagMelden('arbeitet'); tagZeigen();
     };
-    box.appendChild(el('div', { class: 'zweiknopf' }, [
-      el('button', { class: 'k-richtig', text: '✔ Richtig', onclick: () => wahl('R') }),
-      el('button', { class: 'k-falsch', text: '✘ Falsch', onclick: () => wahl('F') }),
-    ]));
-    box.appendChild(warn);
+    const kr = el('button', { class: 'k-richtig', text: '✔ Richtig', onclick: () => wahl('R') });
+    const kf = el('button', { class: 'k-falsch', text: '✘ Falsch', onclick: () => wahl('F') });
+    box.appendChild(sperren([kr, kf], TAG.sperreRF));
+    box.appendChild(el('div', { class: 'zweiknopf' }, [kr, kf]));
     return;
   }
   // Rückmeldung zu Richtig/Falsch
   const rfGut = t.wahlRF === karte.loesung;
+  const wer = karte.frage ? 'Die Pflegefachkraft hat' : 'Christin hat';
   box.appendChild(el('div', { class: 'rueck ' + (rfGut ? 'gut' : 'schlecht') }, [
     el('b', { text: rfGut ? 'Stimmt!' : 'Leider nein.' }),
-    document.createTextNode('Christin hat hier ' + (karte.loesung === 'R' ? 'richtig' : 'falsch') + ' gehandelt.'),
+    document.createTextNode(wer + ' hier ' + (karte.loesung === 'R' ? 'richtig' : 'falsch') + ' gehandelt.'),
   ]));
   const frage = karte.loesung === 'R' ? TAG.frageGrundR : TAG.frageGrundF;
   box.appendChild(el('h2', { class: 'frage', text: frage }));
   const reihe = t.reihen[karte.id];
   if (t.stufe === 'grund') {
-    const alleTexte = reihe.map((x) => karte.gruende[x]).join(' ');
-    for (const x of reihe) {
-      box.appendChild(el('button', { class: 'antwort', text: karte.gruende[x], onclick: () => {
-        if (zuSchnell(frage + ' ' + alleTexte)) return;
-        t.wahlGrund = x;
-        if (x !== 0) { t.fehlerNeu.push(karte.id + 'b'); if (herzWeg()) { tagZeigen(); return; } }
-        t.stufe = 'erklaert'; speichern(); tagMelden('arbeitet'); tagZeigen();
-      } }));
-    }
-    box.appendChild(warn);
+    const knoepfe = reihe.map((x) => el('button', { class: 'antwort', text: karte.gruende[x], onclick: () => {
+      t.wahlGrund = x;
+      if (x !== 0) { if (t.durchgang === 1) t.fehlerNeu.push(karte.id + 'b'); vibrieren(200); }
+      t.stufe = 'erklaert'; speichern(); tagMelden('arbeitet'); tagZeigen();
+    } }));
+    box.appendChild(sperren(knoepfe, TAG.sperreGrund));
+    for (const k of knoepfe) box.appendChild(k);
     return;
   }
-  // erklärt: richtigen Grund zeigen, „Weiter“ erst nach Lesezeit
+  // erklärt: richtigen Grund zeigen, „Weiter“ nach kurzer Lesezeit
   for (const x of reihe) {
     const cls = x === 0 ? 'antwort grund-richtig' : (x === t.wahlGrund ? 'antwort grund-falsch' : 'antwort');
     box.appendChild(el('button', { class: cls, disabled: true, text: (x === 0 ? '✔ ' : x === t.wahlGrund ? '✘ ' : '') + karte.gruende[x] }));
   }
-  const weiter = el('button', { class: 'gross', text: t.i + 1 < TAG.karten.length ? 'Weiter' : 'Fertig', disabled: true, onclick: () => {
-    t.i++; t.stufe = 'rf'; t.wahlRF = null; t.wahlGrund = null;
-    if (t.i >= TAG.karten.length) { t.fertig = true; speichern(); tagMelden('fertig'); }
-    else { speichern(); tagMelden('arbeitet'); }
+  const allesRichtig = rfGut && t.wahlGrund === 0;
+  const letzte = t.pos + 1 >= t.reihe.length;
+  const nochFalsch = t.falsch.length > 0 || !allesRichtig;
+  if (!allesRichtig) box.appendChild(el('p', { class: 'klein', text: '🔁 Diese Karte kommt am Ende noch einmal.' }));
+  const weiter = el('button', { class: 'gross', text: letzte && !nochFalsch ? 'Fertig' : 'Weiter', onclick: () => {
+    if (!allesRichtig && !t.falsch.includes(ki)) t.falsch.push(ki);
+    t.pos++; t.stufe = 'rf'; t.wahlRF = null; t.wahlGrund = null;
+    if (t.pos >= t.reihe.length) {
+      if (t.falsch.length) {
+        t.reihe = t.falsch.slice().sort((a, c) => a - c);
+        for (const i of t.reihe) delete t.reihen[TAG.karten[i].id];   // Gründe neu mischen
+        t.falsch = []; t.pos = 0; t.durchgang++;
+      } else t.fertig = true;
+    }
+    speichern(); tagMelden(t.fertig ? 'fertig' : 'arbeitet');
     tagZeigen(); window.scrollTo(0, 0);
   } });
+  box.appendChild(sperren([weiter], allesRichtig ? 1200 : Math.min(4000, lesezeit(karte.gruende[0]))));
   box.appendChild(weiter);
-  setTimeout(() => { weiter.disabled = false; }, t.wahlGrund === 0 ? 1200 : lesezeit(karte.gruende[0]));
-}
-
-function tagPause() {
-  const t = s.tag;
-  const zahl = el('div', { class: 'gross-zahl' });
-  const text = t.pauseArt === 'herzen'
-    ? 'Keine Herzen mehr. Lesen Sie die Karten gleich noch einmal ganz genau. Es geht von vorn los.'
-    : 'Sie haben zu schnell getippt. Kurze Lesepause.';
-  app.appendChild(el('section', { class: 'karte' }, [el('div', { class: 'pause' }, [el('div', { text: '⏸️ Lesepause' }), zahl, el('p', { text })])]));
-  const tick = () => {
-    const rest = t.pauseBis - Date.now();
-    if (rest <= 0) {
-      clearInterval(uhrTimer);
-      if (t.pauseArt === 'herzen') { const alt = t.reihen; s.tag = tagNeu(); s.tag.reihen = alt; }
-      else { t.pauseBis = 0; }
-      speichern(); tagMelden('arbeitet'); tagZeigen();
-      return;
-    }
-    zahl.textContent = Math.ceil(rest / 1000);
-  };
-  tick(); uhrTimer = setInterval(tick, 250);
 }
 
 function tagFertig() {

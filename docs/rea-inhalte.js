@@ -7,8 +7,8 @@
 // loesung: 'R' = richtig, 'F' = falsch. gruende[0] ist immer der richtige Grund (das Handy mischt).
 export const TAG = {
   titel: 'Christins Tag',
-  einleitung: 'Sie sehen 10 Momente aus Christins Tag mit Frau Maler. Entscheiden Sie: Hat Christin richtig oder falsch gehandelt? Danach wählen Sie den Grund.',
-  herzen: 3,
+  einleitung: 'Sie sehen 10 Momente aus Christins Tag mit Frau Maler. Entscheiden Sie: Hat Christin richtig oder falsch gehandelt? Danach wählen Sie den Grund. Falsch beantwortete Karten kommen am Ende noch einmal.',
+  sperreRF: 2000, sperreGrund: 3000, sperreInfo: 6000,   // Knöpfe so lange grau (keine Strafe)
   karten: [
     {
       id: 'k1', zeit: 'Morgens', bild: 'bilder/rea/k1_wade.jpg',
@@ -56,27 +56,28 @@ export const TAG = {
       loesung: 'R',
       gruende: [
         'Sie bleibt bei Frau Maler und lässt sofort Hilfe holen. So geht keine Zeit verloren.',
-        'Sie bleibt bei Frau Maler, weil Auszubildende im Notfall nicht selbst telefonieren dürfen.',
+        'Sie bleibt bei Frau Maler, damit sie später im Bericht genau aufschreiben kann, was passiert ist.',
         'Sie bleibt bei Frau Maler. Hilfe braucht man erst, wenn Frau Maler auch nicht mehr atmet.',
       ],
     },
     {
       id: 'k6', zeit: '12 Uhr', bild: 'bilder/rea/k6_flur.jpg',
-      text: 'Christin ruft der Mitschülerin nur zu: „Hol eine Examinierte!“',
+      text: 'Was sagt Christin genau? Sie ruft der Mitschülerin nur zu: „Hol eine Examinierte!“ Mehr sagt sie nicht.',
+      kurz: 'Christin ruft nur: „Hol eine Examinierte!“',
       loesung: 'F',
       gruende: [
-        'Der Auftrag ist zu ungenau. Es fehlt: „Ruf 112 an und bring den AED und den Notfallkoffer!“',
+        'Der Auftrag ist zu ungenau. Besser: „Lea, ruf 112 an und bring den AED und den Notfallkoffer!“',
         'Der Auftrag ist zu lang. Im Notfall soll man nur ein einziges Wort rufen, zum Beispiel „Hilfe!“',
         'Eine Auszubildende darf keine Fachkraft holen. Sie hätte zuerst die Heimleitung anrufen müssen.',
       ],
     },
     {
       id: 'k7', zeit: '12 Uhr', bild: 'bilder/rea/k7_ansprechen.jpg',
-      text: 'Christin spricht Frau Maler laut an und fasst sie an den Schultern.',
+      text: 'Während die Mitschülerin Hilfe holt, spricht Christin Frau Maler laut an und fasst sie an den Schultern.',
       loesung: 'R',
       gruende: [
         'So prüft sie, ob Frau Maler bei Bewusstsein ist. Das ist der erste Schritt: Prüfen.',
-        'So prüft sie, ob Frau Maler normal atmet. Das ist der erste Schritt: Prüfen.',
+        'So prüft sie, ob Frau Maler Schmerzen in den Schultern hat. Das ist der erste Schritt: Prüfen.',
         'Laute Stimme und Rütteln bringen das Herz wieder in Gang. So beginnt die Wiederbelebung.',
       ],
     },
@@ -86,7 +87,7 @@ export const TAG = {
       loesung: 'F',
       gruende: [
         'Sie muss die Atmung prüfen: sehen, hören, fühlen, höchstens 10 Sekunden. Puls fühlen ist unsicher.',
-        'Sie hätte den Puls am Handgelenk fühlen müssen. Am Hals kann man den Puls nicht sicher fühlen.',
+        'Sie hätte zuerst Fieber messen müssen. Am Fieber sieht man, ob das Herz noch schlägt.',
         'Sie hätte den Puls eine volle Minute lang zählen müssen. 10 Sekunden sind dafür viel zu kurz.',
       ],
     },
@@ -112,6 +113,17 @@ export const TAG = {
       ],
     },
   ],
+  // Merkkarte vor der ersten 12-Uhr-Karte (Inhalt wie der Merkkasten auf dem AB, Seite 2)
+  info12: {
+    titel: '12 Uhr: Frau Maler reagiert nicht',
+    einleitung: 'Lesen Sie zuerst, was man in so einem Notfall tut. Danach sehen Sie, was Christin gemacht hat.',
+    schritte: [
+      ['1. Prüfen', 'Laut ansprechen und an den Schultern rütteln. Keine Reaktion? Dann ist die Person bewusstlos.'],
+      ['2. Rufen', 'Sofort Hilfe holen – mit Namen und klarem Auftrag: „Lea, ruf 112 an und bring den AED und den Notfallkoffer!“'],
+      ['3. Atmung prüfen', 'Kopf überstrecken. Sehen, hören, fühlen – höchstens 10 Sekunden. Schnappatmung ist keine normale Atmung!'],
+      ['4. Drücken', 'Keine normale Atmung? Sofort mit der Herzdruckmassage beginnen: 30 × drücken, 2 × beatmen.'],
+    ],
+  },
   frageRichtigFalsch: 'Hat Christin richtig gehandelt?',
   frageGrundR: 'Warum ist das richtig?',
   frageGrundF: 'Warum ist das falsch? Was kann passieren?',

@@ -118,6 +118,11 @@ Jacke (2 Minuten, Takt nur in den ersten und letzten 30 s) · Rea-Team · Rangli
 Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
 (🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
 
+Christins Tag: keine Strafen – die Antwortknöpfe sind nur kurz grau (Lesebalken, 2 s bzw. 3 s). Vor der ersten 12-Uhr-Karte
+kommt eine Merkkarte „Prüfen – Rufen – Drücken“ (wie der Merkkasten auf AB 1, Seite 2); bei den 12-Uhr-Karten lässt sie sich
+aufklappen. Falsch beantwortete Karten kommen am Ende noch einmal, bis alle stimmen. Beamer „Häufige Fehler“: wie viele SuS
+die Karte beim ersten Versuch falsch hatten (Richtig/Falsch und Grund getrennt).
+
 Rea-Team: Teams zu viert (3–5) werden zufällig ausgelost („Team Frosch 🐸“); jede Runde eine neue Teamleitung.
 Start: Teamleitung tippt „Ich leite!“, alle anderen „Verstanden!“. Die Teamleitung sieht sofort, ob sie eine Aufgabe ansagen soll
 (gelb: „Sagen Sie jetzt laut an“) oder selbst machen soll (grün: „Machen Sie das jetzt selbst“, Knopf markiert) – aber nicht, wer sonst zuständig ist. Alle anderen tippen erst „Verstanden“ (15 s offen), dann den Knopf.

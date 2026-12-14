@@ -293,11 +293,12 @@ export function melden(st, id, m, jetzt) {
   const p = st.personen[id];
   if (!p || !m || typeof m !== 'object') return false;
   if (m.teil === 'tag') {
-    const karte = zahl(m.karte, 0, 10), herzen = zahl(m.herzen, 0, 3);
-    if (karte === null || herzen === null || !STATUS.includes(m.status)) return false;
+    // herzen: nur alte Handy-Version; wdh: Karten, die in der Wiederholung noch offen sind
+    const karte = zahl(m.karte, 0, 10), herzen = m.herzen === undefined ? null : zahl(m.herzen, 0, 3), wdh = m.wdh === undefined ? 0 : zahl(m.wdh, 0, 10);
+    if (karte === null || wdh === null || (m.herzen !== undefined && herzen === null) || !STATUS.includes(m.status)) return false;
     const alt = p.tag || {};
     if (alt.status === 'fertig' && m.status !== 'fertig') { p.tag = { ...alt, um: jetzt }; return true; }   // Stand geht nie zurück
-    p.tag = { karte, herzen, status: m.status, um: jetzt, fertigUm: alt.fertigUm || (m.status === 'fertig' ? jetzt : null), fehler: alt.fehler || {} };
+    p.tag = { karte, herzen, wdh, status: m.status, um: jetzt, fertigUm: alt.fertigUm || (m.status === 'fertig' ? jetzt : null), fehler: alt.fehler || {} };
     if (Array.isArray(m.fehler)) for (const k of m.fehler.slice(0, 4)) { if (/^k\d{1,2}[ab]$/.test(String(k))) p.tag.fehler[k] = (p.tag.fehler[k] || 0) + 1; }
     return true;
   }

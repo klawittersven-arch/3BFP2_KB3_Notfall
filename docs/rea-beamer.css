@@ -101,3 +101,5 @@
 .gruppe .bot-dazu{margin-top:6px;font-size:14px;padding:4px 8px;border-radius:8px;border:1px dashed #5D6D7E;background:#F4F8FC;cursor:pointer;width:auto}
 .rang td.gleich{font-weight:800;color:#7F6000}
 .ehrung-karte .e-zeit{font-size:15px;font-weight:700;color:#33475B;text-align:right}
+.fehlerliste .zeile b{white-space:nowrap;margin-left:10px}
+.fehlerliste .fehlerteile{display:block;font-size:14px;color:#5B6B77;margin-top:2px}
