@@ -74,7 +74,15 @@ for (const [k, liste] of gruppen) {
   for (const e of liste.filter((x) => x.erg === 'gesperrt')) gesp[e.id] = (gesp[e.id] || 0) + 1;
   for (const [id, n] of Object.entries(gesp)) if (n >= 3) hinweise.push(titel + ': ' + name(id) + ' tippt ' + n + '× einen Knopf ohne vorher „Verstanden“');
 }
-// 5) Verbindungen
+// 5) Failsafe: Wo hat der unsichtbare Helfer übernommen (Team hing 30 s an derselben Stelle)?
+const rett = new Map();
+for (const e of E.filter((x) => x.rettung && x.team && passt(x))) {
+  const k = 'Team ' + e.team + ' ' + rundeName(e.nr);
+  if (!rett.has(k)) rett.set(k, []);
+  rett.get(k).push(e.typ === 'knopf' ? knopf(e.knopf) + ' (für ' + name(e.id) + ')' : String(e.rettung).replace('mini:', 'Mini-Aufgabe ') + (e.id ? ' (' + name(e.id) + ')' : ''));
+}
+for (const [k, l] of rett) hinweise.push('🛟 ' + k + ': Failsafe hat ' + l.length + '× übernommen – ' + l.join(', '));
+// 6) Verbindungen
 const verb = {};
 for (const e of E.filter((x) => x.verbindung && x.id)) { const v = verb[e.id] || (verb[e.id] = { auf: 0, zu: 0, abfrage: 0, geraet: new Set() }); if (e.verbindung === 'ws') v.auf++; if (e.verbindung === 'zu') v.zu++; if (e.verbindung === 'abfrage') v.abfrage++; if (e.geraet) v.geraet.add(e.geraet); }
 for (const [id, v] of Object.entries(verb)) {
@@ -98,9 +106,11 @@ for (const e of E) {
   if (e.lehrer) z += '👩‍🏫 Lehrkraft: ' + e.lehrer + (e.nr !== undefined ? ' ' + e.nr : '') + (e.phase ? ' ' + e.phase : '') + (e.id ? ' ' + name(e.id) : '');
   else if (e.verbindung) z += '📶 ' + (e.id ? name(e.id) : 'Beamer') + ': ' + e.verbindung + (e.geraet ? ' (' + e.geraet + ')' : '') + (e.code ? ' Code ' + e.code : '');
   else if (e.anmelden) z += '👋 ' + name(e.id) + ' meldet sich an: ' + e.anmelden;
+  else if (e.rettung && !e.typ) z += '🛟 Team ' + e.team + ' ' + rundeName(e.nr) + ' S' + ((e.schritt || 0) + 1) + ' · Failsafe: ' + e.rettung + (e.id ? ' (' + name(e.id) + ')' : '');
   else if (e.melden) z += '📝 ' + name(e.id) + ' ' + e.melden + (e.karte !== undefined ? ' Karte ' + e.karte : '') + (e.status ? ' ' + e.status : '') + (e.score !== undefined ? ' ' + e.score + ' P.' : '');
   else {
     z += 'Team ' + e.team + ' ' + rundeName(e.nr) + ' S' + ((e.schritt || 0) + 1) + ' · ' + name(e.id) + (e.bot ? ' 🤖' : '') + ' (' + (ROLLE[e.rolle] || e.rolle || '?') + ') ';
+    if (e.rettung) z += '🛟 Failsafe: ';
     if (e.typ === 'knopf') z += knopf(e.knopf) + ' → ' + e.erg + (e.plus ? ' (' + (e.plus > 0 ? '+' : '') + e.plus + ')' : '') + ' | dran: ' + dran(e.dran) + (e.sah ? ' | sah: ' + e.sah.join(', ') : '') + (e.freiMs !== undefined ? ' | frei noch ' + sek(e.freiMs) : '');
     else if (e.typ === 'drueck') z += 'drückt n=' + e.n + ' im Ziel ' + e.imZiel + (e.pauseMs ? ' Pause ' + e.pauseMs + ' ms' : '') + (e.beruehrt ? ' berührt!' : '');
     else if (e.typ === 'fertig') z += 'Mini-Aufgabe fertig, ' + e.fehler + ' Fehler → ' + e.erg;

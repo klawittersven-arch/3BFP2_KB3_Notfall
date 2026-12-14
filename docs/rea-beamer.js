@@ -299,12 +299,14 @@ function taktErgebnis(st) {
   if (ohne.length) buehne.appendChild(el('p', { class: 'klein', text: 'Noch ohne Ergebnis: ' + ohne.map((p) => p.name).join(', ') }));
 }
 
-/* ---------- Bots: Die Beamer-Seite stößt sie jede Sekunde an ---------- */
+/* ---------- Bots und Failsafe: Die Beamer-Seite stößt sie jede Sekunde an ----------
+ * Failsafe: Hängt ein Team 30 Sekunden an derselben Stelle, erledigt ein unsichtbarer Helfer sie (siehe rettungZug in rea-spiel.js).
+ * Deshalb läuft der Takt immer, solange eine Runde läuft – auch ohne Bots. */
 function botArt(st, id) { const p = st.personen.find((x) => x.id === id); return p ? p.bot : null; }
 setInterval(() => {
   const st = b.stand, rt = st && st.rt;
   if (!rt || !rt.laeuft) return;
-  if (!rt.gruppen.some((g) => g.r && !g.r.ende && g.mitglieder.some((m) => botArt(st, m)))) return;
+  if (!rt.gruppen.some((g) => g.r && !g.r.ende)) return;
   lehrer({ typ: 'bots' }).catch(() => {});
 }, 1000);
 

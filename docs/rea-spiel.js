@@ -232,6 +232,9 @@ export function rundeDaten(nr) { return nr === 0 ? PROBE : RUNDEN[nr - 1]; }
 export const WECHSEL_TEXT = { vorher: 'Wendung: {P} drückt schon lange und wird müde. Die Herzdruckmassage muss gewechselt werden – ohne Pause! (Im Spiel geht das schneller – in echt wird alle 2 Minuten gewechselt.)', info: '{X} übernimmt die Herzdruckmassage ohne Pause. {Q} ruht sich kurz aus.' };
 
 export const FREIGABE_MS = 15000;    // so lange sind die Knöpfe nach „Verstanden“ offen
+// Failsafe: Hängt ein Team so lange an derselben Stelle, erledigt ein unsichtbarer Helfer den Schritt (ohne Punkte, ohne Hinweis).
+export const RETTUNG_MS = 30000;
+export const RETTUNG_NOTRUF_MS = 90000;   // das Notruf-Gespräch (5 Fragen) darf länger dauern
 export const TIPP_NACH_MS = 15000;   // Tipp für die Teamleitung
 
 /* ===================== Hilfen ===================== */
@@ -502,7 +505,7 @@ export function rundeBeenden(st, jetzt) {
   for (const g of st.rt.gruppen) {
     if (g.r && !g.r.ende && g.r.start != null) {
       g.r.ende = jetzt; g.r.abgebrochen = true; g.r.hdm.an = false; g.r.ereignis = null; g.r.aktion = null;
-      g.ergebnisse[g.r.nr] = { zeit: jetzt - g.r.start, punkte: punkteSumme(g.r), teile: punkteTeile(g.r), fertig: false, schritte: g.r.schritt };
+      g.ergebnisse[g.r.nr] = { zeit: jetzt - g.r.start, punkte: punkteSumme(g.r), teile: punkteTeile(g.r), fertig: false, schritte: g.r.schritt, rettungen: g.r.rettungen || 0 };
     }
   }
   return true;
@@ -669,7 +672,7 @@ function ereignisPruefen(st, g, jetzt) {
 function rundeFertig(g, jetzt) {
   const r = g.r;
   r.ende = jetzt; r.hdm.an = false; r.ereignis = null;
-  g.ergebnisse[r.nr] = { zeit: jetzt - r.start, punkte: punkteSumme(r), teile: punkteTeile(r), fertig: true, schritte: r.schritt };
+  g.ergebnisse[r.nr] = { zeit: jetzt - r.start, punkte: punkteSumme(r), teile: punkteTeile(r), fertig: true, schritte: r.schritt, rettungen: r.rettungen || 0 };
 }
 
 function schrittFertig(st, g, sch, jetzt, plus, infoText) {
@@ -714,6 +717,7 @@ export function spielen(st, id, a, jetzt) {
   try {
     const e = { t: jetzt, id, typ: a.typ };
     if (istBot(st, id)) e.bot = 1;
+    if (a._rettung) e.rettung = 1;
     if (g) e.team = g.id;
     if (r) {
       e.nr = r.nr; e.rolle = r.rollen[id] || null; e.schritt = vor.schritt;
@@ -761,17 +765,24 @@ function spielenOhneProtokoll(st, id, a, jetzt) {
   }
   if (a.typ === 'drueck') return druckMelden(st, g, id, a, jetzt);
   if (a.typ === 'fertig') return miniFertig(st, g, id, a, jetzt);
-  if (a.typ !== 'knopf' || !KNOEPFE[a.knopf] || !r.knoepfe[id] || !r.knoepfe[id].includes(a.knopf)) return { ok: false, grund: 'ungueltig' };
-  if (rolle !== 'L' && !(r.frei[id] > jetzt)) return { ok: true, ergebnis: 'gesperrt' };
+  const rettung = a._rettung === true;      // Failsafe (nur intern, nie vom Handy: aktionAusDaten kennt das Feld nicht)
+  if (a.typ !== 'knopf' || !KNOEPFE[a.knopf] || (!rettung && (!r.knoepfe[id] || !r.knoepfe[id].includes(a.knopf)))) return { ok: false, grund: 'ungueltig' };
+  if (!rettung && rolle !== 'L' && !(r.frei[id] > jetzt)) return { ok: true, ergebnis: 'gesperrt' };
   if (rolle !== 'L') r.frei[id] = 0;          // nach jedem Knopf wieder sperren (neue Anweisung abwarten)
+  // Der Failsafe hat diesen Schritt gerade für diese Person erledigt: Ihr später Klick zählt als richtig (ohne Punkte, ohne Strafe)
+  if (!rettung && r.gerettet && r.gerettet.id === id && r.gerettet.knopf === a.knopf && jetzt - r.gerettet.um < 10000) {
+    r.gerettet = null;
+    return { ok: true, ergebnis: 'richtig', plus: 0, tempo: 0 };
+  }
   // Das Team wartet auf eine Mini-Aufgabe (AED, Notruf in Proberunde/Runde 1, 10-mal Drücken in der Proberunde): wer und was?
   if (r.aktion) return { ok: true, ergebnis: 'laeuft', art: r.aktion.art, wer: st.personen[r.aktion.id] ? st.personen[r.aktion.id].name : null };
   const auf = auftrag(r, g);
-  if (auf && auf.knopf === a.knopf && zustaendig(r, g, id, auf)) {
+  if (auf && auf.knopf === a.knopf && (rettung || zustaendig(r, g, id, auf))) {
     const dt = jetzt - auf.seit;
-    const tempo = tempoBonus(dt);
-    r.punkte.aufgaben += PUNKTE.aufgabe; r.punkte.tempo += tempo;
-    const plus = PUNKTE.aufgabe + tempo;
+    const tempo = rettung ? 0 : tempoBonus(dt);
+    if (rettung) { r.rettungen = (r.rettungen || 0) + 1; r.gerettet = { id, knopf: a.knopf, um: jetzt }; }
+    else { r.punkte.aufgaben += PUNKTE.aufgabe; r.punkte.tempo += tempo; }
+    const plus = rettung ? 0 : PUNKTE.aufgabe + tempo;
     if (auf.art === 'ereignis') {
       const R = rundeDaten(r.nr);
       let text;
@@ -795,12 +806,18 @@ function spielenOhneProtokoll(st, id, a, jetzt) {
     const stufe = STUFEN[r.nr] || STUFEN[3];
     const mini = MINI[a.knopf] || (stufe.probe && a.knopf === 'hdm_start' ? { art: 'takt', block: true } : null);
     const blockiert = mini && (mini.block || (mini.art === 'notruf' && !stufe.notrufParallel));
+    if (blockiert && rettung) {                // Failsafe: Mini-Aufgabe gleich als erledigt werten
+      if (mini.art === 'aed' && r.hdm.an) { r.hdm.haendeWeg = true; r.hdm.pauseBis = 0; }
+      const info = mini.art === 'notruf' ? namenErsetzen(rundeDaten(r.nr).notrufFertig, st, g, { X: name }) : null;
+      const fertig = schrittFertig(st, g, sch, jetzt, 0, info);
+      return { ok: true, ergebnis: 'richtig', plus: 0, tempo: 0, fertig, rettung: true };
+    }
     if (blockiert) {                           // AED (und Notruf in Runde 1): Das Team wartet
       r.aktion = { id, knopf: a.knopf, art: mini.art, seit: jetzt };
       melden2(r, namenErsetzen(sch.beginn || sch.info, st, g), 'ok', plus);
       return { ok: true, ergebnis: 'richtig', plus, tempo, mini: mini.art };
     }
-    if (mini) r.laufend[id] = { knopf: a.knopf, art: mini.art, seit: jetzt };   // Notruf: Das Team macht weiter
+    if (mini && !rettung) r.laufend[id] = { knopf: a.knopf, art: mini.art, seit: jetzt };   // Notruf: Das Team macht weiter
     if (a.knopf === 'hdm_start') {
       r.hdm.an = true; r.hdm.person = id; r.hdm.letzter = jetzt; r.hdm.haendeWeg = false;
       knopfGeben(r, id, 'weiterdruecken');
@@ -885,6 +902,73 @@ function weiterDran(r, g) {
   if (r.ereignis || r.aktion) return false;
   const a = auftrag(r, g);
   return !!(a && a.art === 'schritt' && a.knopf === 'weiterdruecken');
+}
+
+/* ===================== Failsafe =====================
+ * Hängt ein Team zu lange an derselben Stelle (RETTUNG_MS, beim Notruf-Gespräch RETTUNG_NOTRUF_MS), erledigt ein unsichtbarer
+ * Helfer diese Stelle, damit das Spiel für die anderen weitergeht: kein Team hängt mehr Minuten in einer Runde.
+ *   Start: „Ich leite!“ bzw. fehlende „Verstanden!“ · Schritt: wie der richtige Knopf der zuständigen Person (ohne Punkte)
+ *   Mini-Aufgabe, auf die das Team wartet (AED, Notruf in Proberunde/Runde 1, 10-mal Drücken): gilt als erledigt
+ *   Wendung (Angehörige, Wechsel): übernimmt eine freie Person; ist niemand frei, entfällt sie
+ * Auf Handys und Beamer sieht es aus wie sonst auch (dieselben Meldungen). Im Protokoll steht „rettung“.
+ * Läuft mit dem Takt der Beamer-Seite (jede Sekunde, Lehrkraft-Aktion „bots“). */
+export function rettungZug(st, jetzt) {
+  if (!st.rt || !st.rt.laeuft) return false;
+  let geaendert = false;
+  const name = (id) => (st.personen[id] ? st.personen[id].name : 'Jemand');
+  const notiz = (g, was, id) => { if (protokollZiel) { try { protokollZiel({ t: jetzt, id: id || null, team: g.id, nr: g.r.nr, schritt: g.r.schritt, rettung: was }); } catch (e) { /* egal */ } } };
+  for (const g of st.rt.gruppen) {
+    const r = g.r;
+    if (!r || r.start == null || r.ende || r.nr !== st.rt.runde) continue;
+    // Start: „Ich leite!“ fehlt – oder „Verstanden!“ von jemandem
+    if (r.angetreten === false) {
+      if (!r.ichLeite) {
+        if (jetzt - r.start < RETTUNG_MS) continue;
+        r.ichLeite = true; r.ichLeiteUm = jetzt;
+        r.meldungen.push({ text: name(r.leitung) + ': „Ich leite!“', art: 'wendung' });
+        r.rettungen = (r.rettungen || 0) + 1;
+        notiz(g, 'ichleite', r.leitung);
+        geaendert = true;
+      } else if (jetzt - (r.ichLeiteUm || r.start) >= RETTUNG_MS) {
+        for (const m of nochOffen(g)) { r.bestaetigt[m] = true; r.meldungen.push({ text: name(m) + ': „Verstanden!“', art: 'ok' }); notiz(g, 'verstanden', m); }
+        r.rettungen = (r.rettungen || 0) + 1;
+        antreten(g, jetzt);
+        geaendert = true;
+      }
+      continue;
+    }
+    // Das Team wartet auf eine Mini-Aufgabe
+    if (r.aktion) {
+      const lang = r.aktion.art === 'notruf' && !(STUFEN[r.nr] || {}).notrufKurz;
+      if (jetzt - r.aktion.seit < (lang ? RETTUNG_NOTRUF_MS : RETTUNG_MS)) continue;
+      const id = r.aktion.id, art = r.aktion.art;
+      miniFertig(st, g, id, { fehler: 0 }, jetzt);
+      r.rettungen = (r.rettungen || 0) + 1;
+      notiz(g, 'mini:' + art, id);
+      geaendert = true;
+      continue;
+    }
+    // Ein Schritt oder eine Wendung ist zu lange dran
+    const a = auftrag(r, g);
+    if (!a || jetzt - a.seit < RETTUNG_MS) continue;
+    const imTeam = (x) => x && g.mitglieder.includes(x) && r.rollen[x];
+    let wer = a.art === 'ereignis' ? ereignisKandidaten(r, g).find(imTeam) : a.rolle === 'P' ? (r.hdm.person || personFuerRolle(r.rollen, 'D')) : personFuerRolle(r.rollen, a.rolle);
+    if (wer && imTeam(wer) && r.frei[wer] > jetzt) continue;      // hat gerade „Verstanden“ getippt: gleich kommt der Knopf
+    if (!imTeam(wer)) {
+      if (a.art === 'ereignis') {                                 // niemand frei für die Wendung: Sie entfällt
+        if (a.ereignis === 'wechsel') r.hdm.wechselGemacht = true; else r.angehoerigeGemacht = true;
+        r.ereignis = null; r.seit = jetzt;
+        notiz(g, 'wendung-entfaellt');
+        geaendert = true;
+        continue;
+      }
+      wer = imTeam(r.leitung) ? r.leitung : g.mitglieder.find(imTeam);   // zuständige Person nicht mehr im Team
+      if (!wer) continue;
+    }
+    const e = spielen(st, wer, { typ: 'knopf', knopf: a.knopf, _rettung: true }, jetzt);
+    if (e && e.ok && e.ergebnis === 'richtig') geaendert = true;
+  }
+  return geaendert;
 }
 
 /* ===================== Bots =====================
@@ -1136,7 +1220,7 @@ export function lehrer(st, m, jetzt) {
     case 'botWeg': return botWeg(st, String(m.id || ''));
     case 'botAn': return botUmschalten(st, String(m.id || ''), true);
     case 'botAus': return botUmschalten(st, String(m.id || ''), false);
-    case 'bots': return botZug(st, jetzt);
+    case 'bots': { const b = botZug(st, jetzt); const f = rettungZug(st, jetzt); return b || f; }
     case 'abfrage': return true;
     default: return false;
   }

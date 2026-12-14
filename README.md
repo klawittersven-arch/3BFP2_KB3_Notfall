@@ -178,6 +178,16 @@ Tipp: Protokoll gleich nach der Stunde herunterladen, bevor jemand „Neu beginn
 **Sicherheitsnetz:** Die Handys fragen im Rea-Team alle 5 s (sonst alle 15 s) selbst nach dem aktuellen Stand.
 Verpasst ein Handy einmal eine Nachricht, hängt es höchstens ein paar Sekunden.
 
+**Failsafe (seit 14.12.2026):** Hängt ein Team 30 Sekunden an derselben Stelle, erledigt ein unsichtbarer Helfer sie, damit es für
+die anderen weitergeht – kein Team hängt mehr Minuten in einer Runde. Das gilt für „Ich leite!“, fehlende „Verstanden!“, jeden
+Schritt (wie der richtige Knopf der zuständigen Person), Mini-Aufgaben, auf die das Team wartet (AED, 112 in der Proberunde,
+10-mal Drücken; das Notruf-Gespräch in Runde 1 erst nach 90 Sekunden) und Wendungen (eine freie Person übernimmt, sonst entfällt
+sie). Handys und Beamer zeigen dieselben Meldungen wie sonst; es gibt dafür keine Punkte (nur die Zeit läuft weiter). Hat die
+zuständige Person gerade „Verstanden“ getippt, wartet der Helfer, bis die Freigabe (15 s) abgelaufen ist; tippt sie ihren Knopf
+kurz nach dem Helfer, zählt das als richtig, ohne Punkte und ohne Strafe. Der Helfer läuft mit dem Takt der Beamer-Seite
+(jede Sekunde, solange eine Runde läuft). Im Protokoll und in `werkzeuge/protokoll_lesen.js` steht, wo er übernommen hat (🛟).
+Einstellen: `RETTUNG_MS` und `RETTUNG_NOTRUF_MS` in `docs/rea-spiel.js`. Test: `node tests/rettung.test.mjs`.
+
 **Tests:** `node tests/push.test.mjs` prüft nach jeder Aktion, ob jedes Handy den richtigen Stand zeigt, und spielt
 Proberunde und Runden 1–3 mit Zufallsklicks durch (Teamgröße mit `PERSONEN=9 node tests/push.test.mjs` ändern).
 `node tests/protokoll.test.mjs` prüft Protokoll, Export, „Neu beginnen“ und Bots.
