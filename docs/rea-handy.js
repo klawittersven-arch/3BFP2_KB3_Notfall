@@ -394,6 +394,7 @@ function taktZeigen(runde) {
       el('p', { text: e.imZiel + ' % Ihrer Drücke waren im richtigen Tempo.' }),
       e.langePausen ? el('p', { class: 'warnung', text: 'Zu lange Pause beim Beatmen (mehr als 10 Sekunden): ' + e.langePausen + '×' }) : null,
       el('p', { class: 'klein', text: e.freq > TAKT.maxFrequenz ? 'Tipp: Etwas langsamer!' : e.freq < TAKT.minFrequenz ? 'Tipp: Etwas schneller!' : 'Super Tempo!' }),
+      R.d && R.d.length ? tempoKurve(R.d) : null,
     ]));
     sek.appendChild(el('button', { class: 'zweit', text: 'Noch einmal versuchen', onclick: () => { s.takt['r' + runde] = null; speichern(); taktZeigen(runde); } }));
     sek.appendChild(el('p', { class: 'klein', text: 'Gezählt wird Ihr bester Versuch.' }));
@@ -402,59 +403,130 @@ function taktZeigen(runde) {
   sek.appendChild(el('p', { text: info.text }));
   sek.appendChild(el('p', { class: 'klein', text: TAKT.anleitung }));
   const zaehler = el('div', { class: 'zaehler' });
+  const hinweis = el('div', { class: 'takt-hinweis' });
   const freq = el('div', { class: 'freq grau' });
-  const knopf = el('button', { class: 'taktknopf', text: 'Drücken' });
-  sek.appendChild(zaehler); sek.appendChild(knopf); sek.appendChild(freq);
-  let letzteMeldung = 0;
+  const knopf = el('button', { class: 'taktknopf' });
+  sek.appendChild(zaehler); sek.appendChild(knopf); sek.appendChild(hinweis); sek.appendChild(freq);
+  let letzteMeldung = 0, halt = null, ausatmenBis = 0, fuell = null;
+  const imBeatmen = () => R.d[R.d.length - 1].length >= TAKT.druecken;
   function anzeigen() {
     const z = R.d[R.d.length - 1];
     const zyk = R.d.length;
-    if (R.beatmen > 0 || (z.length >= TAKT.druecken)) {
-      knopf.textContent = 'Beatmen'; knopf.classList.add('beatmen');
+    if (imBeatmen()) {
+      knopf.className = 'taktknopf beatmen';
+      knopf.innerHTML = '<div class="fuell"></div><span class="tk-zahl">🫁</span><span class="tk-text">Beatmen ' + (R.beatmen + 1) + ' / ' + TAKT.beatmen + '</span><small>gedrückt halten</small>';
+      fuell = knopf.querySelector('.fuell');
       zaehler.textContent = 'Durchgang ' + zyk + ' von ' + TAKT.zyklen + ' · Beatmen ' + R.beatmen + ' / ' + TAKT.beatmen;
+      if (!halt) hinweis.textContent = 'Halten Sie den Knopf gedrückt, bis die Leiste voll ist.';
     } else {
-      knopf.textContent = 'Drücken'; knopf.classList.remove('beatmen');
+      knopf.className = 'taktknopf';
+      knopf.innerHTML = z.length ? '<span class="tk-zahl">' + z.length + '</span><small>Drücken</small>' : '<span class="tk-text">Drücken</span>';
+      fuell = null;
       zaehler.textContent = 'Durchgang ' + zyk + ' von ' + TAKT.zyklen + ' · Drücken ' + z.length + ' / ' + TAKT.druecken;
+      hinweis.textContent = z.length >= TAKT.bald ? '🫁 Gleich beatmen!' : '';
+      hinweis.className = 'takt-hinweis' + (z.length >= TAKT.bald ? ' bald' : '');
     }
     let f = 0;
     if (z.length >= 4) f = 60000 * 3 / (z[z.length - 1] - z[z.length - 4]);
-    if (f) {
+    if (runde === 2) { freq.className = 'freq grau'; freq.innerHTML = '<small>Ohne Hilfe: Ihr Tempo sehen Sie am Ende.</small>'; }
+    else if (f) {
       freq.className = 'freq ' + (f >= TAKT.minFrequenz && f <= TAKT.maxFrequenz ? 'gruen' : 'orange');
       freq.innerHTML = Math.round(f) + '<small>pro Minute ' + (f > TAKT.maxFrequenz ? '– langsamer!' : f < TAKT.minFrequenz ? '– schneller!' : '– gut!') + '</small>';
     } else { freq.className = 'freq grau'; freq.innerHTML = '–<small>pro Minute</small>'; }
     const jetztMs = Date.now();
     if (f && jetztMs - letzteMeldung > 1500) { letzteMeldung = jetztMs; melden({ teil: 'takt', runde, live: { freq: Math.round(f), n: z.length + (zyk - 1) * TAKT.druecken } }); }
   }
-  function tippen(ev) {
+  function zyklusFertig() {
+    const z = R.d[R.d.length - 1];
+    R.beatmen = 0; R.letzte = z[z.length - 1];
+    if (R.d.length >= TAKT.zyklen) {
+      // fertig: die Pause nach dem letzten Beatmen zählt nicht
+      R.status = 'fertig';
+      R.ergebnis = taktAuswerten(R);
+      melden({ teil: 'takt', runde, ergebnis: R.ergebnis });
+      speichern();
+      taktZeigen(runde);
+      return;
+    }
+    R.d.push([]);
+    speichern();
+    anzeigen();
+  }
+  function fuellen() {
+    if (!halt || !fuell) return;
+    const p = Math.min(1, (performance.now() - halt.start) / TAKT.haltenMs);
+    fuell.style.transition = 'none';
+    fuell.style.height = (p * 100) + '%';
+    if (p >= 1) { halt.voll = true; vibrieren(30); hinweis.textContent = '✔ Der Brustkorb hebt sich. Jetzt loslassen.'; hinweis.className = 'takt-hinweis gut'; return; }
+    requestAnimationFrame(fuellen);
+  }
+  function runter(ev) {
     ev.preventDefault();
+    if (R.status === 'fertig') return;
+    R.status = 'laeuft';
+    if (imBeatmen()) {
+      if (halt || performance.now() < ausatmenBis) return;
+      try { knopf.setPointerCapture(ev.pointerId); } catch (e) { /* egal */ }
+      halt = { start: performance.now(), voll: false };
+      hinweis.textContent = 'Halten … einatmen lassen'; hinweis.className = 'takt-hinweis';
+      fuellen();
+      return;
+    }
     const t = performance.now();
     knopf.classList.add('gedrueckt'); setTimeout(() => knopf.classList.remove('gedrueckt'), 80);
     vibrieren(15);
-    R.status = 'laeuft';
     const z = R.d[R.d.length - 1];
-    if (z.length < TAKT.druecken) {
-      if (z.length === 0 && R.d.length > 1 && R.letzte) R.pausen.push(t - R.letzte);   // Pause fürs Beatmen
-      z.push(t);
-    } else {
-      R.beatmen++;
-      if (R.beatmen >= TAKT.beatmen) {
-        R.beatmen = 0; R.letzte = z[z.length - 1];
-        if (R.d.length >= TAKT.zyklen) {
-          // fertig: die Pause nach dem letzten Beatmen zählt nicht
-          R.status = 'fertig';
-          R.ergebnis = taktAuswerten(R);
-          melden({ teil: 'takt', runde, ergebnis: R.ergebnis });
-          speichern();
-          taktZeigen(runde);
-          return;
-        }
-        R.d.push([]);
-      }
-    }
+    if (z.length === 0 && R.d.length > 1 && R.letzte) R.pausen.push(t - R.letzte);   // Pause fürs Beatmen
+    z.push(t);
     anzeigen();
   }
-  knopf.addEventListener('pointerdown', tippen);
+  function hoch() {
+    if (!halt) return;
+    const h = halt; halt = null;
+    if (!h.voll) {
+      if (fuell) { fuell.style.transition = 'height .2s'; fuell.style.height = '0%'; }
+      hinweis.textContent = 'Zu kurz! Halten Sie, bis die Leiste ganz voll ist.'; hinweis.className = 'takt-hinweis schlecht';
+      vibrieren([60, 40, 60]);
+      return;
+    }
+    R.beatmen++;
+    ausatmenBis = performance.now() + TAKT.ausatmenMs;
+    if (fuell) { fuell.style.transition = 'height ' + TAKT.ausatmenMs + 'ms linear'; fuell.style.height = '0%'; }
+    hinweis.textContent = 'Ausatmen lassen …'; hinweis.className = 'takt-hinweis';
+    setTimeout(() => { if (R.beatmen >= TAKT.beatmen) zyklusFertig(); else anzeigen(); }, TAKT.ausatmenMs);
+  }
+  knopf.addEventListener('pointerdown', runter);
+  knopf.addEventListener('pointerup', hoch);
+  knopf.addEventListener('pointercancel', hoch);
+  knopf.addEventListener('contextmenu', (ev) => ev.preventDefault());
   anzeigen();
+}
+
+// Tempo-Kurve fürs Ergebnis: geglättetes Tempo je Druck, grünes Band = Zielbereich, gestrichelt = Beatmen
+function tempoKurve(d) {
+  const W = 320, H = 160, L = 34, yMin = 60, yMax = 160;
+  const reihen = []; const trenner = []; let x = 0;
+  d.forEach((z, zi) => {
+    if (zi > 0) { trenner.push(x + 1.5); x += 3; }
+    const r = [];
+    for (let i = 3; i < z.length; i++) r.push([x + i, 60000 * 3 / (z[i] - z[i - 3])]);
+    reihen.push(r); x += z.length;
+  });
+  if (!reihen.some((r) => r.length > 1)) return null;
+  const sx = (v) => (L + (W - L - 6) * v / x).toFixed(1);
+  const sy = (f) => (8 + (H - 28) * (1 - (Math.max(yMin, Math.min(yMax, f)) - yMin) / (yMax - yMin))).toFixed(1);
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="tempokurve" role="img" aria-label="Tempo-Kurve">';
+  svg += '<rect x="' + L + '" y="' + sy(TAKT.maxFrequenz) + '" width="' + (W - L - 6) + '" height="' + (sy(TAKT.minFrequenz) - sy(TAKT.maxFrequenz)).toFixed(1) + '" fill="#D9F2DD"/>';
+  for (const f of [TAKT.minFrequenz, TAKT.maxFrequenz]) svg += '<text x="' + (L - 4) + '" y="' + (Number(sy(f)) + 4) + '" text-anchor="end" font-size="11" fill="#1E7B34">' + f + '</text>';
+  svg += '<text x="' + (L - 4) + '" y="' + (Number(sy(yMax)) + 8) + '" text-anchor="end" font-size="10" fill="#7A8792">' + yMax + '</text>';
+  svg += '<text x="' + (L - 4) + '" y="' + sy(yMin) + '" text-anchor="end" font-size="10" fill="#7A8792">' + yMin + '</text>';
+  for (const t of trenner) svg += '<line x1="' + sx(t) + '" x2="' + sx(t) + '" y1="6" y2="' + (H - 20) + '" stroke="#2E75B6" stroke-dasharray="4 3"/><text x="' + sx(t) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#2E75B6">Beatmen</text>';
+  for (const r of reihen) if (r.length > 1) svg += '<polyline fill="none" stroke="#C0392B" stroke-width="2.5" stroke-linejoin="round" points="' + r.map(([v, f]) => sx(v) + ',' + sy(f)).join(' ') + '"/>';
+  svg += '</svg>';
+  return el('div', { class: 'kurvenbox' }, [
+    el('div', { html: svg }),
+    el('p', { class: 'klein', text: 'Rote Linie = Ihr Tempo. Grünes Band = richtig (100–120 pro Minute).' }),
+  ]);
 }
 
 function taktErgebnisZeigen() {
