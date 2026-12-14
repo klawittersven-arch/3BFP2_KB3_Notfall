@@ -157,7 +157,7 @@ export const JACKE = {
   // Takt an in den ersten 30 s und den letzten 30 s
   taktAn: [[0, 30000], [90000, 120000]],
   texte: {
-    an1: 'Drücken Sie im Takt! Zählen Sie laut mit: 1, 2, 3 … 30 – dann 2 × Beatmen andeuten.',
+    an1: 'Drücken Sie im Takt! Zählen Sie laut mit: 1, 2, 3 … 30.',
     aus: 'Jetzt ohne Takt! Zählen Sie im Chor weiter und halten Sie den Rhythmus.',
     an2: 'Der Takt ist wieder da: Sind Sie noch im Takt?',
     ende: 'Geschafft! Wie anstrengend war das? Wann sind Sie langsamer geworden?',

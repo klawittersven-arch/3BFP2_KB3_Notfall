@@ -317,7 +317,7 @@ function jackeSeite() {
   ton.schlag = () => { herz.classList.add('schlag'); setTimeout(() => herz.classList.remove('schlag'), 90); };
   if (!b.jacke) {
     uhr.textContent = '2:00';
-    text.textContent = 'Zählen Sie laut im Chor: 1 bis 30 – dann 2 × Beatmen andeuten.';
+    text.textContent = 'Zählen Sie laut im Chor: 1 bis 30.';
     rechts.appendChild(el('button', { class: 'gross', text: '▶ Start (Takt kommt sofort)', onclick: () => {
       b.jacke = { start: Date.now(), timer: null, taktAn: null };
       b.jacke.timer = setInterval(jackeTick, 200);
