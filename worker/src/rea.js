@@ -282,7 +282,9 @@ export class ReaRaum extends DurableObject {
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     const erg = R.spielen(d.st, id, a, Date.now());
     if (!erg.ok) return erg;
-    if (a.typ === 'verstanden') { await this.sichern(d.st); this.planen([id]); return erg; }
+    // „Verstanden“ in der laufenden Runde betrifft nur das eigene Handy. Beim Start („Ich leite!“ – „Verstanden!“)
+    // müssen alle im Team den neuen Stand sehen: die Teamleitung die Liste „Noch nicht bestätigt“ und alle den Rundenbeginn.
+    if (a.typ === 'verstanden') { await this.sichern(d.st); this.planen(erg.ergebnis === 'start' ? this.gruppeVon(d.st, id) : [id]); return erg; }
     if (a.typ === 'drueck') { await this.sichern(d.st); this.planen(erg.geaendert ? this.gruppeVon(d.st, id) : null); return erg; }
     await this.sichern(d.st);
     this.planen(this.gruppeVon(d.st, id));
