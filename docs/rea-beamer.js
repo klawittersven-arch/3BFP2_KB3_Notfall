@@ -127,6 +127,25 @@ function phase(k) {
   if (k !== 'jacke') jackeStopp();
   lehrer({ typ: 'phase', phase: k });
 }
+// Protokoll für die Fehlersuche: alle Klicks, Verbindungen und Lehrkraft-Aktionen dieser Klasse als Datei
+function protokollLaden(knopf) {
+  const alt = knopf.textContent;
+  knopf.textContent = '⏳ Protokoll wird geladen …';
+  fetch(C.WORKER_URL + '/api/r/protokoll?raum=' + encodeURIComponent(b.raum) + '&schluessel=' + encodeURIComponent(b.schluessel), { cache: 'no-store', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then((r) => r.json())
+    .then((d) => {
+      if (!d || !d.ok) throw new Error((d && d.grund) || 'Fehler');
+      const z = new Date(), zwei = (n) => String(n).padStart(2, '0');
+      const datei = 'Rea-Protokoll_' + b.raum + '_' + z.getFullYear() + '-' + zwei(z.getMonth() + 1) + '-' + zwei(z.getDate()) + '_' + zwei(z.getHours()) + zwei(z.getMinutes()) + '.json';
+      const url = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+      const a = el('a', { href: url, download: datei });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      knopf.textContent = '✅ Gespeichert: ' + datei + ' (' + d.eintraege.length + ' Einträge)';
+    })
+    .catch((e) => { knopf.textContent = '⚠️ Protokoll nicht geladen (' + e.message + ') – nochmal tippen'; })
+    .finally(() => { setTimeout(() => { if (knopf.isConnected) knopf.textContent = alt; }, 6000); });
+}
 function menueZeigen() {
   menue.hidden = !menue.hidden;
   menue.innerHTML = '';
@@ -137,6 +156,7 @@ function menueZeigen() {
     menue.hidden = true; tonStopp(); jackeStopp(); lehrer({ typ: 'neu' });
   } });
   menue.appendChild(neu);
+  if (!T.test) menue.appendChild(el('button', { text: '📋 Protokoll herunterladen (Fehlersuche)', onclick: (e) => protokollLaden(e.currentTarget) }));
   menue.appendChild(el('button', { text: '🏫 Andere Klasse', onclick: () => { menue.hidden = true; tonStopp(); jackeStopp(); if (b.verb) b.verb.stopp(); b.verb = null; b.stand = null; b.raum = ''; history.replaceState(null, '', location.pathname); start(); } }));
   menue.appendChild(el('button', { text: '✕ Schließen', onclick: () => { menue.hidden = true; } }));
 }

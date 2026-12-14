@@ -149,7 +149,22 @@ function fortschrittNachmelden() {
   if (s.tag) { tagStand(); if (s.tag.pos > 0 || s.tag.durchgang > 1 || s.tag.fertig) tagMelden(s.tag.fertig ? 'fertig' : 'arbeitet'); }
 }
 
+// Sicherheitsnetz: Das Handy fragt regelmäßig selbst nach dem aktuellen Stand (im Rea-Team alle 5 s, sonst alle 15 s).
+// Hat der Server einmal vergessen, ein Handy zu benachrichtigen, hängt es so höchstens ein paar Sekunden.
+let netzTimer = null, netzLetztes = 0;
+function sicherheitsnetz() {
+  if (netzTimer) return;
+  netzTimer = setInterval(() => {
+    if (!s.verb || document.visibilityState !== 'visible') return;
+    const abstand = s.modul === 'rt' ? 5000 : 15000;
+    if (Date.now() - netzLetztes < abstand - 200) return;
+    netzLetztes = Date.now();
+    s.verb.neu();
+  }, 1000);
+}
+
 function verbinden() {
+  sicherheitsnetz();
   if (s.verb) s.verb.stopp();
   s.verb = T.verbinden({
     raum: s.raum, geraeteId: s.geraeteId,

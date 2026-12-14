@@ -682,10 +682,55 @@ function schrittFertig(st, g, sch, jetzt, plus, infoText) {
   return false;
 }
 
+/* ---------- Protokoll für die Fehlersuche ----------
+ * Der Worker setzt mit mitProtokoll() ein Ziel; dann wird jede Aktion (auch von Bots) mit Lage davor und Ergebnis gemeldet:
+ *   { t, id, typ, team, nr, rolle, schritt, schrittDanach?, dran ('knopf@id' = was gerade dran ist und wer zuständig ist),
+ *     knopf?, sah? (Knöpfe, die das Handy laut Server zeigt), freiMs? (Rest der Freigabe nach „Verstanden“), start? ('offen'|'los'),
+ *     erg (richtig, falsch, gesperrt, start, warten, …), plus?, bot? }
+ * Ohne Ziel (Testseiten) passiert nichts. */
+let protokollZiel = null;
+export function mitProtokoll(ziel, aufgabe) {
+  const alt = protokollZiel;
+  protokollZiel = ziel;
+  try { return aufgabe(); } finally { protokollZiel = alt; }
+}
+
 // Aktion eines Handys im Rea-Team:
 //   { typ: 'ichleite' } · { typ: 'verstanden' } · { typ: 'knopf', knopf } · { typ: 'fertig', fehler } (Mini-Aufgabe)
 //   { typ: 'drueck', n, imZiel, pauseMs, beruehrt, freq } (Bericht der Person, die drückt – etwa alle 3 Sekunden)
 export function spielen(st, id, a, jetzt) {
+  if (!protokollZiel || !a) return spielenOhneProtokoll(st, id, a, jetzt);
+  const g = st.rt ? st.rt.gruppen.find((x) => x.mitglieder.includes(id)) : null;
+  const r = g && g.r && g.r.nr === st.rt.runde ? g.r : null;
+  const vor = r ? { schritt: r.schritt, angetreten: r.angetreten !== false, auf: aktuellerAuftrag(st, g) } : null;
+  let sah = null, freiMs = null;
+  if (r && a.typ === 'knopf') {
+    try { sah = knoepfeAnzeigen(r, g, id); } catch (e) { sah = null; }
+    if (r.rollen[id] !== 'L') freiMs = Math.max(0, (r.frei[id] || 0) - jetzt);
+  }
+  const erg = spielenOhneProtokoll(st, id, a, jetzt);
+  try {
+    const e = { t: jetzt, id, typ: a.typ };
+    if (istBot(st, id)) e.bot = 1;
+    if (g) e.team = g.id;
+    if (r) {
+      e.nr = r.nr; e.rolle = r.rollen[id] || null; e.schritt = vor.schritt;
+      if (r.schritt !== vor.schritt) e.schrittDanach = r.schritt;
+      if (vor.auf) e.dran = vor.auf.knopf + (vor.auf.person ? '@' + vor.auf.person : '');
+      else if (r.aktion) e.dran = 'warten:' + r.aktion.art + '@' + r.aktion.id;
+      if (!vor.angetreten) e.start = r.angetreten === false ? 'offen' : 'los';
+    }
+    if (a.typ === 'knopf') { e.knopf = a.knopf; e.sah = sah; if (freiMs !== null) e.freiMs = freiMs; }
+    if (a.typ === 'drueck') { e.n = a.n; e.imZiel = a.imZiel; if (a.pauseMs) e.pauseMs = a.pauseMs; if (a.beruehrt) e.beruehrt = a.beruehrt; if (a.weiter) e.weiter = 1; if (a.freq) e.freq = a.freq; }
+    if (a.typ === 'fertig') e.fehler = a.fehler;
+    e.erg = erg ? (erg.ergebnis || (erg.ok ? 'ok' : erg.grund)) : null;
+    if (erg && erg.plus) e.plus = erg.plus;
+    protokollZiel(e);
+  } catch (x) { /* Protokoll darf das Spiel nie stören */ }
+  return erg;
+}
+
+function spielenOhneProtokoll(st, id, a, jetzt) {
   if (!st.rt || !st.rt.laeuft || !a) return { ok: false, grund: 'ungueltig' };
   const g = st.rt.gruppen.find((x) => x.mitglieder.includes(id));
   if (!g || !g.r || g.r.start == null || g.r.ende) return { ok: false, grund: 'ungueltig' };

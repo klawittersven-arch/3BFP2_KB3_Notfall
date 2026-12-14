@@ -10,6 +10,7 @@
  *   POST /api/r/lehrer   { raum, schluessel, typ, … }   phase, takt, jacke, einteilen, verschieben, runde, start, stopp, medaille, entfernen
  *   POST /api/r/melden   { raum, geraeteId, teil: 'tag'|'takt'|'o2', … }
  *   POST /api/r/spiel    { raum, geraeteId, typ: 'verstanden'|'knopf', knopf? }
+ *   GET  /api/r/protokoll?raum=&schluessel=         Protokoll für die Fehlersuche (alle Klicks, Verbindungen, Lehrkraft-Aktionen + ganzer Stand)
  *
  * Datensparsamkeit wie in Woche 6: Zufalls-Geräte-ID, Vorname (ggf. + Anfangsbuchstabe), Stand der Übungen.
  * Nach LEBENSDAUER_MINUTEN löscht ein Alarm den Raum. Alle Namen sieht nur der Laptop mit dem Schlüssel;
@@ -24,6 +25,18 @@ const SCHLUESSEL_MUSTER = /^[A-Za-z0-9]{20,64}$/;
 const NAME_MUSTER = /^[A-Za-z0-9ÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž _.-]+$/;
 const MAX_KOERPER = 2000;
 const ONLINE_ABFRAGE_MS = 12000;
+const LOG_BLOCK = 200;          // Protokoll: so viele Einträge je gespeichertem Block
+const LOG_MAX_BLOECKE = 300;    // höchstens 60 000 Einträge je Raum (danach wird nichts mehr protokolliert)
+
+// Gerät kurz beschreiben (für „bei mir geht es technisch nicht“): z. B. „Android 13 Chrome 120“, „iOS 17.1 Safari 17“
+export function kurzGeraet(ua) {
+  ua = String(ua || '');
+  const ios = ua.match(/(?:iPhone|iPad).*? OS (\d+)[_.](\d+)/);
+  const os = ios ? 'iOS ' + ios[1] + '.' + ios[2] : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android (\d+)/) || [])[1] || '') : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '?';
+  const br = ua.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/) || [];
+  const name = { Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', EdgA: 'Edge', Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung' }[br[1]] || br[1] || '';
+  return (os + ' ' + name + (br[2] ? ' ' + br[2] : '')).replace(/\s+/g, ' ').trim().slice(0, 40);
+}
 
 export function namePruefen(n) {
   const name = String(n ?? '').trim().replace(/\s+/g, ' ');
@@ -81,6 +94,12 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
     const erg = await (await holen(env, raum)).stand(schluessel);
     return antwort(erg, fehlerStatus(erg));
   }
+  if (weg === '/api/r/protokoll' && request.method === 'GET') {
+    const raum = url.searchParams.get('raum') || '', schluessel = url.searchParams.get('schluessel') || '';
+    if (!RAUM_MUSTER.test(raum) || !SCHLUESSEL_MUSTER.test(schluessel)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
+    const erg = await stub(env, raum).protokoll(schluessel);
+    return antwort(erg, fehlerStatus(erg));
+  }
   if (weg === '/api/r/zustand' && request.method === 'GET') {
     const raum = url.searchParams.get('raum') || '', geraeteId = url.searchParams.get('geraeteId') || '';
     if (!RAUM_MUSTER.test(raum) || !ID_MUSTER.test(geraeteId)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
@@ -123,6 +142,7 @@ export class ReaRaum extends DurableObject {
     this.timerL = null;
     this.timerT = null;
     this.tnZiel = null;     // null = keine; 'alle' oder Set von IDs
+    this.log = null;        // Protokoll: aktueller Block { nr, e: [], offen, voll } (wird beim ersten Laden gelesen)
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) { /* alt */ }
   }
 
@@ -134,14 +154,73 @@ export class ReaRaum extends DurableObject {
   async laden() {
     const meta = await this.meta();
     if (!meta) return null;
+    await this.logLaden();
     const st = (await this.ctx.storage.get('stand')) || R.neuerStand();
     return { meta, st };
   }
-  async sichern(st) { await this.ctx.storage.put('stand', st); }
+  // Stand und neue Protokoll-Einträge gemeinsam speichern
+  async sichern(st) { await this.ctx.storage.put({ stand: st, ...this.logTeil() }); this.logGeschrieben(); }
+
+  /* ---------- Protokoll (Fehlersuche): Blöcke „log:00000“, „log:00001“ … im selben Speicher, gelöscht mit dem Raum ---------- */
+  logSchluessel(nr) { return 'log:' + String(nr).padStart(5, '0'); }
+  async logLaden() {
+    if (this.log) return;
+    let nr = 0, e = [];
+    const m = await this.ctx.storage.list({ prefix: 'log:', reverse: true, limit: 1 });
+    for (const [k, v] of m) { nr = Number(k.slice(4)) || 0; e = Array.isArray(v) ? v : []; }
+    this.log = { nr, e, offen: false, voll: false };
+    if (e.length >= LOG_BLOCK) this.logGeschrieben(true);
+  }
+  notieren(eintrag) {
+    if (!this.log || this.log.voll) return;
+    this.log.e.push(eintrag);
+    this.log.offen = true;
+  }
+  logTeil() { return this.log && this.log.offen ? { [this.logSchluessel(this.log.nr)]: this.log.e } : {}; }
+  logGeschrieben(immer) {
+    if (!this.log || (!this.log.offen && !immer)) return;
+    this.log.offen = false;
+    if (this.log.e.length >= LOG_BLOCK) {
+      if (this.log.nr + 1 >= LOG_MAX_BLOECKE) this.log.voll = true;
+      else { this.log.nr++; this.log.e = []; }
+    }
+  }
+  async logSichern() {
+    const t = this.logTeil();
+    if (!Object.keys(t).length) return;
+    await this.ctx.storage.put(t);
+    this.logGeschrieben();
+  }
+  // Einzelner Eintrag außerhalb einer Spielaktion (Verbindungen)
+  async logEintrag(eintrag) {
+    if (!(await this.meta())) return;
+    await this.logLaden();
+    this.notieren(eintrag);
+    await this.logSichern();
+  }
+  async logLoeschen() {
+    const m = await this.ctx.storage.list({ prefix: 'log:' });
+    const k = [...m.keys()];
+    for (let i = 0; i < k.length; i += 128) await this.ctx.storage.delete(k.slice(i, i + 128));
+    this.log = { nr: 0, e: [], offen: false, voll: false };
+  }
+  async protokoll(schluessel) {
+    const d = await this.laden();
+    if (!d) return { ok: false, grund: 'unbekannt' };
+    if (!gleich(d.meta.schluessel, schluessel)) return { ok: false, grund: 'schluessel' };
+    await this.logSichern();
+    const m = await this.ctx.storage.list({ prefix: 'log:' });
+    const eintraege = [];
+    for (const [, v] of [...m].sort((a, b) => (a[0] < b[0] ? -1 : 1))) if (Array.isArray(v)) eintraege.push(...v);
+    const personen = {};
+    for (const id of Object.keys(d.st.personen)) personen[id] = { name: d.st.personen[id].name, bot: d.st.personen[id].bot || null };
+    return { ok: true, typ: 'protokoll', version: 1, raum: d.meta.raum, exportiert: Date.now(), angelegt: d.meta.angelegt, personen, eintraege, stand: d.st };
+  }
 
   async anlegen(raum, schluessel, dauerMs) {
     if (await this.meta()) return { ok: false, grund: 'belegt' };
     await this.ctx.storage.deleteAll();
+    this.log = null;
     const jetzt = Date.now();
     const meta = { raum, schluessel, angelegt: jetzt, laeuftAb: jetzt + dauerMs };
     await this.ctx.storage.put('meta', meta);
@@ -217,12 +296,15 @@ export class ReaRaum extends DurableObject {
       this.ctx.acceptWebSocket(server, ['lehrer']);
       server.serializeAttachment({ rolle: 'lehrer' });
       senden(server, R.beamerAnsicht(d.st, Date.now(), this.online()));
+      this.notieren({ t: Date.now(), verbindung: 'beamer' });
     } else {
       this.ctx.acceptWebSocket(server, ['tn', 'tn:' + id]);
       server.serializeAttachment({ rolle: 'tn', id });
       senden(server, R.handyAnsicht(d.st, id, Date.now()));
       this.planen(null);
+      this.notieren({ t: Date.now(), id, verbindung: 'ws', geraet: kurzGeraet(request.headers.get('User-Agent')) });
     }
+    await this.logSichern();
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -236,7 +318,12 @@ export class ReaRaum extends DurableObject {
     if (a.rolle === 'tn' && m.typ === 'hallo') senden(ws, R.handyAnsicht(d.st, a.id, Date.now()));
     if (a.rolle === 'lehrer' && m.typ === 'puls') senden(ws, R.beamerAnsicht(d.st, Date.now(), this.online()));
   }
-  async webSocketClose(ws, code) { try { ws.close(code === 1005 ? 1000 : code, 'tschüss'); } catch (e) { /* zu */ } this.planen(null); }
+  async webSocketClose(ws, code) {
+    try { ws.close(code === 1005 ? 1000 : code, 'tschüss'); } catch (e) { /* zu */ }
+    this.planen(null);
+    const a = anhang(ws);
+    await this.logEintrag(a.rolle === 'tn' ? { t: Date.now(), id: a.id || null, verbindung: 'zu', code } : { t: Date.now(), verbindung: 'beamer-zu', code });
+  }
   async webSocketError() { this.planen(null); }
 
   async stand(schluessel) {
@@ -252,7 +339,7 @@ export class ReaRaum extends DurableObject {
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     const neu = !this.online().has(id);
     this.abfragen.set(id, Date.now());
-    if (neu) this.planen(null);
+    if (neu) { this.planen(null); this.notieren({ t: Date.now(), id, verbindung: 'abfrage' }); await this.logSichern(); }
     return R.handyAnsicht(d.st, id, Date.now());
   }
 
@@ -260,7 +347,8 @@ export class ReaRaum extends DurableObject {
     const d = await this.laden();
     if (!d) return { ok: false, grund: 'unbekannt' };
     const erg = R.anmelden(d.st, id, name, bestaetigt, Date.now());
-    if (!erg.ok) return erg;
+    this.notieren({ t: Date.now(), id: erg.geraeteId || id, anmelden: erg.ok ? (bestaetigt ? 'bestaetigt' : 'ok') : erg.grund });
+    if (!erg.ok) { await this.logSichern(); return erg; }
     await this.sichern(d.st);
     this.planen(d.st.rt ? this.gruppeVon(d.st, erg.geraeteId) : null);
     return { ...R.handyAnsicht(d.st, erg.geraeteId, Date.now()), geraeteId: erg.geraeteId };
@@ -271,6 +359,13 @@ export class ReaRaum extends DurableObject {
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     if (!R.melden(d.st, id, m, Date.now())) return { ok: false, grund: 'ungueltig' };
+    if (!m.live) {   // Takt-Live-Meldungen (sehr häufig) nicht protokollieren
+      const e = { t: Date.now(), id, melden: String(m.teil || '').slice(0, 10) };
+      if (typeof m.status === 'string') e.status = m.status.slice(0, 12);
+      if (Number.isFinite(Number(m.karte))) e.karte = Number(m.karte);
+      if (m.ergebnis && Number.isFinite(Number(m.ergebnis.score))) e.score = Number(m.ergebnis.score);
+      this.notieren(e);
+    }
     await this.sichern(d.st);
     this.planen(null);
     return { ok: true };
@@ -280,8 +375,8 @@ export class ReaRaum extends DurableObject {
     const d = await this.laden();
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
-    const erg = R.spielen(d.st, id, a, Date.now());
-    if (!erg.ok) return erg;
+    const erg = R.mitProtokoll((e) => this.notieren(e), () => R.spielen(d.st, id, a, Date.now()));
+    if (!erg.ok) { await this.logSichern(); return erg; }
     // „Verstanden“ in der laufenden Runde betrifft nur das eigene Handy. Beim Start („Ich leite!“ – „Verstanden!“)
     // müssen alle im Team den neuen Stand sehen: die Teamleitung die Liste „Noch nicht bestätigt“ und alle den Rundenbeginn.
     if (a.typ === 'verstanden') { await this.sichern(d.st); this.planen(erg.ergebnis === 'start' ? this.gruppeVon(d.st, id) : [id]); return erg; }
@@ -296,8 +391,10 @@ export class ReaRaum extends DurableObject {
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (!gleich(d.meta.schluessel, schluessel)) return { ok: false, grund: 'schluessel' };
     const typ = String(m.typ || '');
-    if (typ === 'neu') {   // „Neu beginnen“: alle Namen und Ergebnisse löschen; offene Handys melden sich von selbst neu an
+    if (typ === 'neu') {   // „Neu beginnen“: alle Namen, Ergebnisse und das Protokoll löschen; offene Handys melden sich von selbst neu an
       d.st = R.neuerStand();
+      await this.logLoeschen();
+      this.notieren({ t: Date.now(), lehrer: 'neu' });
       await this.sichern(d.st);
       this.planen('alle');
       return R.beamerAnsicht(d.st, Date.now(), this.online());
@@ -305,7 +402,21 @@ export class ReaRaum extends DurableObject {
     const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'abfrage', 'botDazu', 'botWeg', 'botAn', 'botAus', 'bots'];
     if (!erlaubt.includes(typ)) return { ok: false, grund: 'ungueltig' };
     const k = { typ, phase: String(m.phase || ''), an: m.an === true, start: m.start === true, id: String(m.id || ''), nr: Number(m.nr), keine: m.keine === true };
-    if (!R.lehrer(d.st, k, Date.now())) return { ok: false, grund: 'ungueltig' };
+    // Bots spielen über dieselbe Spiellogik – ihre Aktionen landen mit „bot: 1“ im Protokoll
+    let aktionen = 0;
+    if (!R.mitProtokoll((e) => { aktionen++; this.notieren(e); }, () => R.lehrer(d.st, k, Date.now()))) {
+      // Ein Bot kann etwas getan haben, das niemand sehen muss (z. B. Drück-Meldung alle 3 s): trotzdem speichern
+      if (typ === 'bots' && aktionen) await this.sichern(d.st);
+      return { ok: false, grund: 'ungueltig' };
+    }
+    if (typ !== 'abfrage' && typ !== 'bots') {
+      const e = { t: Date.now(), lehrer: typ };
+      if (k.id) e.id = k.id;
+      if (typ === 'runde') e.nr = k.nr;
+      if (typ === 'phase') e.phase = k.phase;
+      if (typ === 'takt' || typ === 'jacke' || typ === 'medaille') e.an = typ === 'jacke' ? k.start : typ === 'medaille' ? !k.keine : k.an;
+      this.notieren(e);
+    }
     if (typ !== 'abfrage') await this.sichern(d.st);
     if (typ === 'entfernen') for (const ws of this.ctx.getWebSockets('tn:' + k.id)) { try { ws.close(4010, 'entfernt'); } catch (e) { /* zu */ } }
     if (typ !== 'abfrage' && typ !== 'medaille') this.planen('alle');
@@ -315,5 +426,6 @@ export class ReaRaum extends DurableObject {
   async alarm() {
     for (const ws of this.ctx.getWebSockets()) { try { ws.close(4004, 'abgelaufen'); } catch (e) { /* zu */ } }
     await this.ctx.storage.deleteAll();
+    this.log = null;
   }
 }

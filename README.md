@@ -91,6 +91,8 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 - Handys melden nur: Gruppenschritte, Check-Stand („3 von 5“, Leben), Kennungen falscher Antworten (z. B. `c3`),
   Zahl der Zusatzfragen, Einstiegs-Stimmen (der Beamer erhält nur Summen).
 - Ein Raum wird nach 6 Stunden automatisch gelöscht. Keine Noten. Cloudflare-Protokolle sind abgeschaltet.
+- Reanimation: Das Protokoll zur Fehlersuche (Klicks, Verbindungen, Gerätetyp; Namen nur im Export) liegt im Raum und wird mit ihm gelöscht
+  (4 Stunden ohne Nutzung) – „Neu beginnen“ löscht es sofort.
 
 ---
 
@@ -160,3 +162,27 @@ Runde 3 Frau Lutz im Bad (Schock).
 Dateien: `docs/rea-*.js` (Handy, Beamer, Inhalte, Spiellogik, Verbindung, AB 3), `worker/src/rea.js` (Durable Object „ReaRaum“,
 Wege `/api/r/…`), Test: `node tests/rea.test.mjs`. Die Spiellogik `docs/rea-spiel.js` benutzen Worker und Testseite gemeinsam.
 Bilder in `docs/bilder/rea/` (mit ChatGPT erstellt, Figuren wie im Leitfall).
+
+
+### Fehlersuche (seit 14.12.2026)
+
+**Protokoll:** Der Server schreibt für jede Klasse mit, was passiert: jeder Klick im Rea-Team (auch von Bots) mit Uhrzeit,
+Team, Runde, Schritt, was gerade dran war und wer zuständig war, welche Knöpfe das Handy zeigte, ob „Verstanden“ noch offen war
+und Ergebnis (richtig, falsch, gesperrt …); außerdem Anmeldungen, Meldungen von Christins Tag/Takt/AB 3, Lehrkraft-Aktionen und
+Verbindungen der Handys (WebSocket auf/zu, Abfrage-Modus, Gerätetyp wie „Android 13 Chrome 120“).
+Am Beamer: ☰ → **„📋 Protokoll herunterladen (Fehlersuche)“** → Datei `Rea-Protokoll_k1_JJJJ-MM-TT_HHMM.json`
+(enthält auch den ganzen Stand). Lesbar machen: `node werkzeuge/protokoll_lesen.js Rea-Protokoll_….json`
+(Auffälligkeiten je Team, Geräte, Zeitleiste; `--team A --runde 1` zum Eingrenzen, `--alles` mit Drück-Meldungen).
+Tipp: Protokoll gleich nach der Stunde herunterladen, bevor jemand „Neu beginnen“ tippt.
+
+**Sicherheitsnetz:** Die Handys fragen im Rea-Team alle 5 s (sonst alle 15 s) selbst nach dem aktuellen Stand.
+Verpasst ein Handy einmal eine Nachricht, hängt es höchstens ein paar Sekunden.
+
+**Tests:** `node tests/push.test.mjs` prüft nach jeder Aktion, ob jedes Handy den richtigen Stand zeigt, und spielt
+Proberunde und Runden 1–3 mit Zufallsklicks durch (Teamgröße mit `PERSONEN=9 node tests/push.test.mjs` ändern).
+`node tests/protokoll.test.mjs` prüft Protokoll, Export, „Neu beginnen“ und Bots.
+
+Behobene Fehler (14.12.2026, Test in 3BFP2/1):
+- Nach dem letzten „Verstanden!“ beim Start bekam nur dieses eine Handy den Rundenbeginn. Die Teamleitung sah weiter
+  „Noch nicht bestätigt: …“ und hatte keinen Knopf – bis zufällig jemand etwas tippte oder ein Bot etwas tat.
+- Drück-Meldungen eines Bots (alle 3 s) wurden meist nicht gespeichert → Takt-Punkte 0, kein Wechsel in Runde 3.

@@ -8,15 +8,15 @@ register('./cf-stub.mjs', import.meta.url);
 globalThis.WebSocketRequestResponsePair = class {};
 const R = await import('../docs/rea-spiel.js');
 const { ReaRaum } = await import('../worker/src/rea.js');
+const { neuerSpeicher } = await import('./speicher.mjs');
 
 let ok = 0, nok = 0;
 const pruefe = (b, t) => { if (b) ok++; else { nok++; console.log('  ✗ ' + t); } };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function neuerRaum() {
-  const m = new Map();
   const sockets = [];
-  const storage = { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => m.delete(k), deleteAll: async () => m.clear(), setAlarm: async () => {} };
+  const storage = neuerSpeicher();
   const ctx = {
     storage, setWebSocketAutoResponse: () => {},
     getWebSockets: (tag) => sockets.filter((s) => !tag || s.tags.includes(tag)),
@@ -27,7 +27,7 @@ function neuerRaum() {
     sockets.push(s);
     return s;
   };
-  return { raum, handy, storage: m };
+  return { raum, handy, storage };
 }
 
 // Was ein Handy anzeigt, ohne Uhrzeiten (die ändern sich ständig)

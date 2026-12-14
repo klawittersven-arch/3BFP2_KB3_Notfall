@@ -6,6 +6,7 @@ globalThis.WebSocketRequestResponsePair = class {};
 const R = await import('../docs/rea-spiel.js');
 const { ReaRaum } = await import('../worker/src/rea.js');
 const I = await import('../docs/rea-inhalte.js');
+const { neuerSpeicher } = await import('./speicher.mjs');
 
 let ok = 0, nok = 0;
 const pruefe = (b, t) => { if (b) ok++; else { nok++; console.log('  ✗ ' + t); } };
@@ -371,8 +372,7 @@ spieleDurch(7, true);
 
 /* ---------- Durable Object ---------- */
 {
-  const m = new Map();
-  const storage = { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => m.delete(k), deleteAll: async () => m.clear(), setAlarm: async () => {} };
+  const storage = neuerSpeicher();
   const raum = new ReaRaum({ storage, getWebSockets: () => [], setWebSocketAutoResponse: () => {} }, {});
   const S = 'S'.repeat(32);
   pruefe((await raum.anlegen('1234', S, 3600000)).ok, 'Raum angelegt');
