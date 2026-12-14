@@ -141,12 +141,13 @@ export const TAG = {
 export const TAKT = {
   minFrequenz: 100, maxFrequenz: 120, beamerTakt: 110,   // Schläge pro Minute
   druecken: 30, beatmen: 2, zyklen: 2, maxPauseMs: 10000,
+  tempoPunkte: 60, gleichPunkte: 40, streuungVoll: 0.04, streuungNull: 0.14,   // Punkte: Tempo + Gleichmäßigkeit
   runde1: { titel: 'Runde 1: mit Takt', text: 'Hören Sie auf den Takt vom Beamer. Tippen Sie bei jedem Schlag auf den großen Knopf.' },
   runde2: { titel: 'Runde 2: ohne Takt', text: 'Jetzt gibt es keinen Takt. Halten Sie den Rhythmus allein.' },
   anleitung: 'Legen Sie das Handy flach auf den Tisch. Tippen Sie mit dem Zeigefinger – so, als ob Sie drücken. Zählen Sie leise mit. Nach 30-mal Drücken wird der Knopf blau: Halten Sie „Beatmen“ gedrückt, bis die Leiste voll ist – 2-mal. Das Ganze 2-mal.',
   haltenMs: 1000, ausatmenMs: 700,   // eine Beatmung ca. 1 Sekunde halten, dann ausatmen lassen
   bald: 25,                          // ab hier „Gleich beatmen!“
-  // Medaillen nach Qualität (Anteil der Drücke im Bereich 100–120 pro Minute, Abzug für zu lange Pausen)
+  // Medaillen nach Punkten (Tempo bis 60 + Gleichmäßigkeit bis 40, Abzug für zu lange Pausen)
   medaillen: [{ ab: 85, zeichen: '🥇' }, { ab: 70, zeichen: '🥈' }, { ab: 50, zeichen: '🥉' }],
 };
 

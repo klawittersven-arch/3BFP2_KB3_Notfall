@@ -182,3 +182,4 @@ details.merk summary{font-weight:700;color:#1F4E78;cursor:pointer;font-size:15px
 .takt-hinweis.schlecht{color:#B42318}
 .kurvenbox{margin-top:10px}
 .tempokurve{width:100%;height:auto;background:#fff;border:1px solid #DCE5EE;border-radius:10px}
+.teilpunkte{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:15px;font-weight:700;color:#1F4E78;margin:2px 0 6px}

@@ -359,22 +359,21 @@ function tagFertig() {
 }
 
 /* ==================== Takt-Trainer ==================== */
+// Punkte (0–100): Tempo bis 60 – Anteil der einzelnen Abstände im Ziel 100–120/min (ohne Glättung);
+// Gleichmäßigkeit bis 40 – Streuung der Abstände (≤ 4 % volle Punkte, ab 14 % keine); je Beatmungspause > 10 s −15.
 function taktAuswerten(r) {
-  // r.d = [[Zeiten Zyklus 1], [Zeiten Zyklus 2]]; r.pausen = [ms]
-  let imZiel = 0, gezaehlt = 0, summe = 0, n = 0;
-  for (const z of r.d) {
-    for (let i = 1; i < z.length; i++) { summe += z[i] - z[i - 1]; n++; }
-    for (let i = 3; i < z.length; i++) {
-      const f = 60000 * 3 / (z[i] - z[i - 3]);   // über 3 Abstände geglättet
-      gezaehlt++;
-      if (f >= TAKT.minFrequenz && f <= TAKT.maxFrequenz) imZiel++;
-    }
-  }
-  const freq = n ? 60000 / (summe / n) : 0;
-  const anteil = gezaehlt ? Math.round(100 * imZiel / gezaehlt) : 0;
+  const iv = [];
+  for (const z of r.d) for (let i = 1; i < z.length; i++) iv.push(z[i] - z[i - 1]);
   const lange = r.pausen.filter((p) => p > TAKT.maxPauseMs).length;
-  const score = Math.max(0, anteil - 15 * lange);
-  return { score, freq: Math.round(freq), langePausen: lange, imZiel: anteil };
+  if (!iv.length) return { score: 0, freq: 0, langePausen: lange, imZiel: 0, tempoP: 0, gleichP: 0 };
+  const mittel = iv.reduce((a, c) => a + c, 0) / iv.length;
+  const imZiel = iv.filter((d) => { const f = 60000 / d; return f >= TAKT.minFrequenz && f <= TAKT.maxFrequenz; }).length / iv.length;
+  const sd = Math.sqrt(iv.reduce((a, c) => a + (c - mittel) ** 2, 0) / iv.length);
+  const cv = sd / mittel;
+  const gleich = Math.max(0, Math.min(1, (TAKT.streuungNull - cv) / (TAKT.streuungNull - TAKT.streuungVoll)));
+  const tempoP = Math.round(TAKT.tempoPunkte * imZiel), gleichP = Math.round(TAKT.gleichPunkte * gleich);
+  const score = Math.max(0, tempoP + gleichP - 15 * lange);
+  return { score, freq: Math.round(60000 / mittel), langePausen: lange, imZiel: Math.round(100 * imZiel), tempoP, gleichP };
 }
 function medaille(score) { const m = TAKT.medaillen.find((x) => score >= x.ab); return m ? m.zeichen : '💪'; }
 
@@ -392,8 +391,13 @@ function taktZeigen(runde) {
       el('p', { html: '<b>' + e.score + ' von 100 Punkten</b>' }),
       el('p', { text: 'Ihr Tempo: ' + e.freq + ' pro Minute (Ziel: 100–120)' }),
       el('p', { text: e.imZiel + ' % Ihrer Drücke waren im richtigen Tempo.' }),
+      e.tempoP !== undefined ? el('div', { class: 'teilpunkte' }, [
+        el('span', { text: '⏱️ Tempo: ' + e.tempoP + ' / ' + TAKT.tempoPunkte }),
+        el('span', { text: '〰️ Gleichmäßig: ' + e.gleichP + ' / ' + TAKT.gleichPunkte }),
+      ]) : null,
       e.langePausen ? el('p', { class: 'warnung', text: 'Zu lange Pause beim Beatmen (mehr als 10 Sekunden): ' + e.langePausen + '×' }) : null,
-      el('p', { class: 'klein', text: e.freq > TAKT.maxFrequenz ? 'Tipp: Etwas langsamer!' : e.freq < TAKT.minFrequenz ? 'Tipp: Etwas schneller!' : 'Super Tempo!' }),
+      el('p', { class: 'klein', text: e.freq > TAKT.maxFrequenz ? 'Tipp: Etwas langsamer!' : e.freq < TAKT.minFrequenz ? 'Tipp: Etwas schneller!'
+        : e.gleichP !== undefined && e.gleichP < TAKT.gleichPunkte * 0.7 ? 'Tipp: Gleichmäßiger drücken – zählen Sie leise mit!' : 'Super Tempo!' }),
       R.d && R.d.length ? tempoKurve(R.d) : null,
     ]));
     sek.appendChild(el('button', { class: 'zweit', text: 'Noch einmal versuchen', onclick: () => { s.takt['r' + runde] = null; speichern(); taktZeigen(runde); } }));
