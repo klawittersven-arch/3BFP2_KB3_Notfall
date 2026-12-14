@@ -370,6 +370,58 @@ spieleDurch(7, true);
   pruefe(!R.melden(st, 'cccccccc1', { teil: 'takt', runde: 3 }, 8), 'falsche Runde abgelehnt');
 }
 
+/* ---------- Proberunde im 3er-Team: jede Person genau eine Aufgabe (ohne „AED holen“); 4er-Team mit ---------- */
+for (const n of [3, 4, 5]) {
+  const st = R.neuerStand();
+  for (let i = 0; i < n; i++) R.anmelden(st, 'drei' + n + String(i).padStart(5, '0'), 'D' + n + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  R.lehrer(st, { typ: 'runde', nr: 0 }, 0);
+  const g = st.rt.gruppen[0], r = g.r;
+  const schritte = R.PROBE.schritte.filter((s) => (!s.nurMitH || Object.values(r.rollen).includes('H')) && (!s.nurMitA || Object.values(r.rollen).includes('A')));
+  const wer = schritte.map((s) => R.personFuerRolle(r.rollen, s.rolle === 'P' ? 'D' : s.rolle));
+  pruefe(new Set(wer).size === wer.length && wer.length === n, n + 'er-Team, Proberunde: jede Person genau eine Aufgabe (' + schritte.map((s) => s.knopf).join(', ') + ')');
+  pruefe(n === 3 ? !schritte.some((s) => s.knopf === 'aed_holen') : schritte.some((s) => s.knopf === 'aed_holen'), n + 'er-Team: „AED holen“ ' + (n === 3 ? 'fällt weg' : 'bleibt'));
+  // ganz durchspielen
+  R.lehrer(st, { typ: 'start' }, 0);
+  R.spielen(st, r.leitung, { typ: 'ichleite' }, 1);
+  for (const m of g.mitglieder) if (m !== r.leitung) R.spielen(st, m, { typ: 'verstanden' }, 2);
+  for (let t = 3; t < 60 && !r.ende; t++) {
+    if (r.aktion) { R.spielen(st, r.aktion.id, { typ: 'fertig', fehler: 0 }, t); continue; }
+    const a = R.aktuellerAuftrag(st, g);
+    if (r.rollen[a.person] !== 'L') R.spielen(st, a.person, { typ: 'verstanden' }, t);
+    R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, t);
+  }
+  pruefe(!!r.ende && g.ergebnisse[0].fertig && g.ergebnisse[0].schritte === n, n + 'er-Team: Proberunde geschafft');
+}
+
+/* ---------- Wartemeldung: worauf wartet das Team? ---------- */
+{
+  const st = R.neuerStand();
+  for (let i = 0; i < 4; i++) R.anmelden(st, 'warte' + String(i).padStart(5, '0'), 'W' + i, false, 0);
+  R.lehrer(st, { typ: 'phase', phase: 'rt' }, 0); R.lehrer(st, { typ: 'einteilen' }, 0);
+  R.lehrer(st, { typ: 'runde', nr: 1 }, 0); R.lehrer(st, { typ: 'start' }, 0);
+  const g = st.rt.gruppen[0], r = g.r;
+  R.spielen(st, r.leitung, { typ: 'ichleite' }, 1);
+  for (const m of g.mitglieder) if (m !== r.leitung) R.spielen(st, m, { typ: 'verstanden' }, 2);
+  const arten = {};
+  for (let t = 3; t < 80 && !r.ende; t++) {
+    const a = R.aktuellerAuftrag(st, g);
+    if (r.aktion) {
+      const andere = g.mitglieder.find((m) => m !== r.aktion.id && r.rollen[m] !== 'L');
+      R.spielen(st, andere, { typ: 'verstanden' }, t);
+      const e = R.spielen(st, andere, { typ: 'knopf', knopf: r.knoepfe[andere][0] }, t);
+      if (e.ergebnis === 'laeuft') arten[e.art] = e.wer;
+      R.spielen(st, r.aktion.id, { typ: 'fertig', fehler: 0 }, t);
+      continue;
+    }
+    if (r.rollen[a.person] !== 'L') R.spielen(st, a.person, { typ: 'verstanden' }, t);
+    R.spielen(st, a.person, { typ: 'knopf', knopf: a.knopf }, t);
+  }
+  const nName = st.personen[R.personFuerRolle(r.rollen, 'N')].name, aName = st.personen[R.personFuerRolle(r.rollen, 'A')].name;
+  pruefe(arten.notruf === nName, 'Runde 1: Warten auf den Notruf meldet „notruf“ und den Namen (' + arten.notruf + ')');
+  pruefe(arten.aed === aName, 'Warten auf den AED meldet „aed“ und den Namen (' + arten.aed + ')');
+}
+
 /* ---------- Durable Object ---------- */
 {
   const storage = neuerSpeicher();

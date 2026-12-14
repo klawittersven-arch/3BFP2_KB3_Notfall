@@ -117,7 +117,8 @@ function notrufGespraech(o) {
   ];
 }
 
-// Schritte: rolle = wer drückt den Knopf (P = wer gerade drückt). nurMitH = Schritt fällt ohne Helfer weg.
+// Schritte: rolle = wer drückt den Knopf (P = wer gerade drückt). nurMitH = Schritt fällt ohne Helfer weg,
+// nurMitA = Schritt fällt weg, wenn niemand nur für den AED zuständig ist (3er-Team in der Proberunde: sonst hätte eine Person zwei Aufgaben).
 // vorher = neue Lage, die alle sehen, sobald der Schritt dran ist. beginn = Meldung, wenn eine Mini-Aufgabe beginnt.
 // info = was danach passiert ist. aed = Anzeige des AED.
 export const RUNDEN = [
@@ -220,7 +221,7 @@ export const PROBE = {
   schritte: [
     { rolle: 'L', knopf: 'ansprechen', info: 'Herr Albers reagiert nicht.' },
     { rolle: 'N', knopf: 'notruf', info: '{N} ruft 112 an.' },
-    { rolle: 'A', knopf: 'aed_holen', info: '{A} holt AED und Notfallkoffer.' },
+    { rolle: 'A', knopf: 'aed_holen', nurMitA: true, info: '{A} holt AED und Notfallkoffer.' },
     { rolle: 'H', knopf: 'begleiten', nurMitH: true, info: '{H} begleitet die anderen Bewohnerinnen und Bewohner aus dem Raum.' },
     { rolle: 'D', knopf: 'hdm_start', beginn: '{D} beginnt mit der Herzdruckmassage: 10-mal im Takt drücken!', info: '{D} hat 10-mal im Takt gedrückt. Die Proberunde ist geschafft!' },
   ],
@@ -437,7 +438,8 @@ function knoepfeFuer(rolle, rollenAlle) {
 
 function schritteFuer(runde, g, rollen) {
   const mitH = Object.values(rollen || g.r.rollen).includes('H');
-  return rundeDaten(runde).schritte.filter((s) => !s.nurMitH || mitH);
+  const mitA = Object.values(rollen || g.r.rollen).includes('A');
+  return rundeDaten(runde).schritte.filter((s) => (!s.nurMitH || mitH) && (!s.nurMitA || mitA));
 }
 
 // Knöpfe je Stufe: Runde 3 alle Knöpfe der Rolle, sonst nur die eigenen Aufgaben dieser Runde (+ falsche)
@@ -762,7 +764,8 @@ function spielenOhneProtokoll(st, id, a, jetzt) {
   if (a.typ !== 'knopf' || !KNOEPFE[a.knopf] || !r.knoepfe[id] || !r.knoepfe[id].includes(a.knopf)) return { ok: false, grund: 'ungueltig' };
   if (rolle !== 'L' && !(r.frei[id] > jetzt)) return { ok: true, ergebnis: 'gesperrt' };
   if (rolle !== 'L') r.frei[id] = 0;          // nach jedem Knopf wieder sperren (neue Anweisung abwarten)
-  if (r.aktion) return { ok: true, ergebnis: 'laeuft' };   // Das Team wartet auf den AED
+  // Das Team wartet auf eine Mini-Aufgabe (AED, Notruf in Proberunde/Runde 1, 10-mal Drücken in der Proberunde): wer und was?
+  if (r.aktion) return { ok: true, ergebnis: 'laeuft', art: r.aktion.art, wer: st.personen[r.aktion.id] ? st.personen[r.aktion.id].name : null };
   const auf = auftrag(r, g);
   if (auf && auf.knopf === a.knopf && zustaendig(r, g, id, auf)) {
     const dt = jetzt - auf.seit;

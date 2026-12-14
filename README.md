@@ -139,7 +139,7 @@ Fehler bei Notruf/AED −10, Pause beim Drücken −2/s, Berühren während der 
 Gleiche Punkte: Es gewinnt das Team mit mehr geschafften Runden, dann mit der kürzeren Gesamtzeit (auf die Millisekunde), dann mit weniger falschen Knöpfen.
 Rangliste und Siegerehrung zeigen einen Gleichstand mit ⚖️ und der Zeit.
 Proberunde (vor Runde 1, Knopf „🧪 Proberunde vorbereiten“, zählt nicht für die Rangliste): Jede Person hat genau eine Aufgabe
-(Teamleitung: Ansprechen · 112 nur wählen · AED holen · 10-mal im Takt drücken). Nach 6 s zeigt das Handy der zuständigen Person
+(Teamleitung: Ansprechen · 112 nur wählen · AED holen · 10-mal im Takt drücken; im 3er-Team fällt „AED holen“ weg, sonst hätte eine Person zwei Aufgaben). Nach 6 s zeigt das Handy der zuständigen Person
 „Die Teamleitung meint Sie!“ und lässt erst „Verstanden“, dann den Knopf leuchten; falsch tippen kostet schon −20. Beamer und Handys
 zeigen vorher die Schleife „So geht’s“: Zuhören → Mein Knopf? → „Verstanden!“ → Knopf tippen → wieder zuhören.
 Notruf-Gespräch: Runde 1 falsche Antworten aus ganz anderen Zusammenhängen, Runde 2 passend zum Pflegeheim, aber klar gegen den Fall, Runde 3 glaubwürdig.
@@ -186,3 +186,7 @@ Behobene Fehler (14.12.2026, Test in 3BFP2/1):
 - Nach dem letzten „Verstanden!“ beim Start bekam nur dieses eine Handy den Rundenbeginn. Die Teamleitung sah weiter
   „Noch nicht bestätigt: …“ und hatte keinen Knopf – bis zufällig jemand etwas tippte oder ein Bot etwas tat.
 - Drück-Meldungen eines Bots (alle 3 s) wurden meist nicht gespeichert → Takt-Punkte 0, kein Wechsel in Runde 3.
+- Proberunde im 3er-Team: Dieselbe Person musste „112 anrufen“ und „AED holen“, obwohl es heißt „Jede Person hat genau eine
+  Aufgabe“ (Team hing bei „AED holen“). Jetzt fällt „AED holen“ dort weg.
+- Wartet das Team auf den Notruf (Proberunde, Runde 1) oder aufs 10-mal-Drücken, stand auf den anderen Handys „Der AED wird gerade
+  angeschlossen“. Jetzt: „[Name] telefoniert gerade mit der Leitstelle“ bzw. „… drückt gerade 10-mal im Takt“.

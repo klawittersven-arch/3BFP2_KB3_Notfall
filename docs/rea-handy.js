@@ -566,7 +566,7 @@ function rtSpielen(daten) {
     if (d.ergebnis === 'falsch') { rtFeedback = { art: 'schlecht', bis: Date.now() + 1800, plus: d.plus }; vibrieren([80, 60, 80]); }
     else if (d.ergebnis === 'richtig') { rtFeedback = { art: 'gut', bis: Date.now() + 1400, plus: d.plus, tempo: d.tempo }; vibrieren(30); }
     else if (d.ergebnis === 'gesperrt') { rtFeedback = { art: 'gesperrt', bis: Date.now() + 2500 }; }
-    else if (d.ergebnis === 'laeuft') { rtFeedback = { art: 'laeuft', bis: Date.now() + 2500 }; }
+    else if (d.ergebnis === 'laeuft') { rtFeedback = { art: 'laeuft', bis: Date.now() + 2500, warte: d.art, wer: typeof d.wer === 'string' ? d.wer : '' }; }
     else if (d.ergebnis === 'warten' || d.ergebnis === 'nochnicht') { rtFeedback = { art: 'warten', bis: Date.now() + 2500 }; }
     else if (d.ergebnis === 'start') { vibrieren(30); }
     rtZeigen();
@@ -577,7 +577,12 @@ function feedbackText(f) {
   if (f.art === 'gut') return '✔ Richtig! ' + plusText(f.plus || 0) + ' Punkte' + (f.tempo >= 25 ? ' ⚡ sehr schnell!' : f.tempo > 0 ? ' ⚡ schnell!' : '');
   if (f.art === 'gesperrt') return 'Erst die Anweisung abwarten und „Verstanden“ tippen.';
   if (f.art === 'warten') return 'Warten Sie, bis die Teamleitung laut „Ich leite!“ sagt.';
-  if (f.art === 'laeuft') return 'Warten Sie: Der AED wird gerade angeschlossen.';
+  if (f.art === 'laeuft') {
+    const wer = f.wer || 'Jemand';
+    if (f.warte === 'notruf') return 'Warten Sie: ' + wer + ' telefoniert gerade mit der Leitstelle.';
+    if (f.warte === 'takt') return 'Warten Sie: ' + wer + ' drückt gerade 10-mal im Takt.';
+    return 'Warten Sie: ' + wer + ' schließt gerade den AED an.';
+  }
   return '✘ Das war nicht richtig: ' + plusText(f.plus || -20) + ' Punkte.';
 }
 
