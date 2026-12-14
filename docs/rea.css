@@ -175,7 +175,7 @@ details.merk summary{font-weight:700;color:#1F4E78;cursor:pointer;font-size:15px
 .taktknopf small{font-size:15px;font-weight:600;opacity:.9;position:relative;margin-top:4px}
 .taktknopf.beatmen{border-radius:22px}
 .taktknopf.beatmen .tk-zahl{font-size:52px}
-.taktknopf .fuell{position:absolute;left:0;right:0;bottom:0;height:0;background:#7FB8E8}
+.taktknopf .fuell{position:absolute;left:0;right:0;bottom:0;height:0;background:#1F4E78}
 .takt-hinweis{text-align:center;font-size:17px;font-weight:700;min-height:24px;margin:0 0 4px;color:#1F4E78}
 .takt-hinweis.bald{color:#2E75B6}
 .takt-hinweis.gut{color:#1E7B34}
