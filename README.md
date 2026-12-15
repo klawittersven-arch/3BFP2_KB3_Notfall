@@ -118,7 +118,7 @@ am Beamer weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3
 Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·
 Jacke (2 Minuten, Takt nur in den ersten und letzten 30 s) · Rea-Team · Rangliste · AB 3.
 Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
-(🏆 🥇 🥈 🥉 👍), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
+(🥇 🥈 🥉 👍 für Platz 1–4), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
 
 Christins Tag: keine Strafen – die Antwortknöpfe sind nur kurz grau (Lesebalken, 2 s bzw. 3 s). Vor der ersten 12-Uhr-Karte
 kommt eine Merkkarte „Prüfen – Rufen – Drücken“ (wie der Merkkasten auf AB 1, Seite 2); bei den 12-Uhr-Karten lässt sie sich
