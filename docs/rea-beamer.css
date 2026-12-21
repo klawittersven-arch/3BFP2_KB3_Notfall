@@ -103,3 +103,11 @@
 .ehrung-karte .e-zeit{font-size:15px;font-weight:700;color:#33475B;text-align:right}
 .fehlerliste .zeile b{white-space:nowrap;margin-left:10px}
 .fehlerliste .fehlerteile{display:block;font-size:14px;color:#5B6B77;margin-top:2px}
+/* Doppelt angemeldet? / Ohne Team / nicht verbunden */
+.name.weg{opacity:.45;border-style:dashed}
+.doppelt{background:#FBE3D6;border-radius:12px;padding:10px 16px;margin:10px 0;font-size:19px}
+.doppelt-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.doppelt-zeile .paar{font-weight:700;margin-right:6px}
+.doppelt-zeile button{font-size:17px;padding:6px 12px;background:#fff}
+.doppelt-zeile button.leise{background:transparent;color:#5B6B77;font-weight:500}
+.ohne-team{background:#F4F8FC;border:2px dashed #C8D6E5;border-radius:12px;padding:10px 16px;margin-top:12px;font-size:19px}

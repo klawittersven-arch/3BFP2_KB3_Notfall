@@ -7,7 +7,7 @@ import { TAG, TAKT, JACKE, O2 } from './rea-inhalte.js';
 // Lesbare Namen für „Häufige Fehler“ bei AB 3
 const O2_NAMEN = { s1_leer: 'Suchbild Krankenhaus: Fehltipp', s2_leer: 'Suchbild Zuhause: Fehltipp' };
 for (const f of O2.flow.faelle) O2_NAMEN[f.id] = 'Flowmeter: ' + f.patient + (f.loesung === 'arzt' ? ' (Ärztin informieren)' : '');
-import { RUNDEN, ROLLEN, KNOEPFE, STUFEN, KLASSEN, KLASSEN_SCHLUESSEL, klasseName, rundeDaten } from './rea-spiel.js';
+import { RUNDEN, ROLLEN, KNOEPFE, STUFEN, KLASSEN, KLASSEN_SCHLUESSEL, WEG_MS, klasseName, rundeDaten, namenAehnlich } from './rea-spiel.js';
 import { transport } from './rea-transport.js';
 
 const C = window.CONFIG;
@@ -182,12 +182,84 @@ function platzEmojis(personen, teil) {
   return m;
 }
 function personMenue(p) {
+  const st = b.stand;
   menue.hidden = false;
   menue.innerHTML = '';
-  menue.appendChild(el('p', { style: 'margin:4px 0 8px;font-weight:700', text: p.name }));
+  menue.appendChild(el('p', { style: 'margin:4px 0 8px;font-weight:700', text: p.name + (p.weg ? ' · 💤 nicht verbunden' : '') }));
+  if (st && st.rt && st.rt.gruppen.length && p.bot !== 'fuell' && !teamVon(st, p.id)) menue.appendChild(el('button', { text: '➕ In ein Team setzen (kleinstes Team)', onclick: () => { menue.hidden = true; lehrer({ typ: 'dazu', id: p.id }); } }));
+  if (p.bot !== 'fuell') menue.appendChild(el('button', { text: '🔗 Doppelt angemeldet …', onclick: () => doppeltMenue(p) }));
   menue.appendChild(el('button', { text: p.keineMedaille ? '✅ Medaille wieder erlauben' : '⛔ Keine Medaille', onclick: () => { menue.hidden = true; lehrer({ typ: 'medaille', id: p.id, keine: !p.keineMedaille }); } }));
   menue.appendChild(el('button', { text: '🗑️ Entfernen', onclick: () => { menue.hidden = true; lehrer({ typ: 'entfernen', id: p.id }); } }));
   menue.appendChild(el('button', { text: '✕ Schließen', onclick: () => { menue.hidden = true; } }));
+}
+
+/* ---------- Doppelt angemeldet (z. B. „Angel“ in Chrome und „Angel K.“ im Browser einer Scanner-App) ----------
+ * Zusammenführen: Ein Eintrag bleibt (Name, Team, Ergebnisse), der andere wird gelöscht; dessen Handy meldet sich
+ * still beim bleibenden Eintrag an und spielt dort weiter (ein Ersatz-Bot hört dann auf). */
+function teamVon(st, id) { return st && st.rt ? st.rt.gruppen.find((g) => g.mitglieder.includes(id)) || null : null; }
+function zusammen(st, bleibt, weg) {
+  const t = teamVon(st, bleibt.id) || teamVon(st, weg.id);
+  if (!window.confirm('„' + weg.name + '“ und „' + bleibt.name + '“ sind dieselbe Person?\n\nEs bleibt nur „' + bleibt.name + '“' + (t ? ' in ' + t.name : '') + '. Das Handy von „' + weg.name + '“ spielt danach als „' + bleibt.name + '“ weiter.')) return;
+  lehrer({ typ: 'zusammen', id: bleibt.id, mit: weg.id });
+}
+// Welcher Eintrag bleibt, wenn es egal ist? Der mit Team, sonst der verbundene, sonst der zuletzt gesehene
+function bleibtZuerst(st, a, c) {
+  const wert = (p) => (teamVon(st, p.id) ? 4 : 0) + (p.online ? 2 : 0) + (p.weg ? 0 : 1);
+  if (wert(a) !== wert(c)) return wert(a) > wert(c) ? [a, c] : [c, a];
+  return (a.zuletzt || 0) >= (c.zuletzt || 0) ? [a, c] : [c, a];
+}
+// „Verschiedene Personen“ merkt sich dieser Laptop je Klasse, damit der Hinweis nicht wiederkommt
+function verschiedenLesen() { try { return JSON.parse(localStorage.getItem(SPEICHER + '-verschieden-' + b.raum) || '[]'); } catch (e) { return []; } }
+function verschiedenMerken(a, c) {
+  const l = verschiedenLesen(); l.push([a, c].sort().join('|'));
+  try { localStorage.setItem(SPEICHER + '-verschieden-' + b.raum, JSON.stringify(l.slice(-200))); } catch (e) { /* egal */ }
+  zeichnen();
+}
+function doppeltHinweis(st) {
+  const menschen = st.personen.filter((p) => p.bot !== 'fuell');
+  const nein = new Set(verschiedenLesen());
+  const paare = [];
+  for (let i = 0; i < menschen.length; i++) for (let j = i + 1; j < menschen.length; j++) {
+    const a = menschen[i], c = menschen[j];
+    if (namenAehnlich(a.name, c.name) && !nein.has([a.id, c.id].sort().join('|'))) paare.push([a, c]);
+  }
+  if (!paare.length) return null;
+  const kasten = el('div', { class: 'doppelt' }, [el('b', { text: '⚠️ Doppelt angemeldet? Ähnliche Namen:' })]);
+  for (const [a, c] of paare) {
+    const ta = teamVon(st, a.id), tc = teamVon(st, c.id);
+    const zeile = el('div', { class: 'doppelt-zeile' }, [el('span', { class: 'paar', text: '„' + a.name + '“ und „' + c.name + '“' })]);
+    if (ta && tc && ta !== tc) {
+      // In zwei Teams: Die Lehrkraft sieht, wo die Person sitzt – dieser Eintrag bleibt
+      zeile.appendChild(el('span', { class: 'klein', text: 'Sitzt bei:' }));
+      for (const [p, q, t] of [[a, c, ta], [c, a, tc]]) zeile.appendChild(el('button', { style: 'border-left:8px solid ' + t.farbe, text: (t.emoji || '') + ' ' + t.name + ' (als „' + p.name + '“)', onclick: () => zusammen(st, p, q) }));
+    } else {
+      const [p, q] = bleibtZuerst(st, a, c);
+      zeile.appendChild(el('button', { text: '🔗 Zusammenführen → „' + p.name + '“', onclick: () => zusammen(st, p, q) }));
+    }
+    zeile.appendChild(el('button', { class: 'leise', text: 'Verschiedene Personen', onclick: () => verschiedenMerken(a.id, c.id) }));
+    kasten.appendChild(zeile);
+  }
+  return kasten;
+}
+// Menü: Mit welchem Eintrag zusammenführen? (ähnliche Namen oben)
+function doppeltMenue(p) {
+  const st = b.stand;
+  if (!st) return;
+  menue.innerHTML = '';
+  const t = teamVon(st, p.id);
+  menue.appendChild(el('p', { style: 'margin:4px 0 4px;font-weight:700', text: '🔗 „' + p.name + '“ ist doppelt angemeldet' }));
+  menue.appendChild(el('p', { class: 'klein', style: 'margin:0 0 8px;max-width:360px', text: '„' + p.name + '“ bleibt' + (t ? ' (' + t.name + ')' : '') + '. Tippen Sie auf den zweiten Eintrag derselben Person: Er wird gelöscht, sein Handy spielt danach als „' + p.name + '“ weiter.' }));
+  const aehnlich = (q) => (namenAehnlich(p.name, q.name) ? 1 : 0);
+  const andere = st.personen.filter((q) => q.id !== p.id && q.bot !== 'fuell').sort((x, y) => (aehnlich(y) - aehnlich(x)) || x.name.localeCompare(y.name, 'de'));
+  for (const q of andere) {
+    const tq = teamVon(st, q.id);
+    menue.appendChild(el('button', { text: (aehnlich(q) ? '⚠️ ' : '') + q.name + (tq ? ' · ' + tq.name : '') + (q.weg ? ' · 💤' : ''), onclick: () => { menue.hidden = true; zusammen(st, p, q); } }));
+  }
+  menue.appendChild(el('button', { text: '✕ Abbrechen', onclick: () => { menue.hidden = true; } }));
+}
+// Namen als Knöpfe: grau = gerade nicht verbunden, 💤 = seit über 10 Minuten nicht verbunden
+function namensKnopf(p) {
+  return el('span', { class: 'name' + (p.weg ? ' weg' : p.online ? '' : ' aus'), title: p.weg ? 'Seit über ' + Math.round(WEG_MS / 60000) + ' Minuten nicht verbunden' : '', text: p.name + (p.weg ? ' 💤' : ''), onclick: () => personMenue(p) });
 }
 
 /* ---------- Zeichnen ---------- */
@@ -210,7 +282,8 @@ function startSeite(st) {
       el('h1', { text: 'Reanimation' }),
       el('p', { class: 'unter', text: 'Scannen Sie den QR-Code auf dem Arbeitsblatt. Wählen Sie Ihre Klasse und geben Sie Ihren Vornamen ein.' }),
       el('h2', { style: 'margin-top:24px', text: st.personen.length + ' angemeldet' }),
-      el('div', { class: 'namen' }, st.personen.map((p) => el('span', { class: 'name' + (p.online ? '' : ' aus'), text: p.name, onclick: () => personMenue(p) }))),
+      el('div', { class: 'namen' }, st.personen.map(namensKnopf)),
+      doppeltHinweis(st),
     ]),
   ]));
 }
@@ -370,8 +443,15 @@ function rtSeite(st) {
   const rt = st.rt;
   const n = namen(st);
   if (!rt || !rt.gruppen.length) {
+    // Vor dem Auslosen: Wer ist da? Einträge, deren Handy seit über 10 Minuten nicht verbunden ist (💤), werden nicht ausgelost.
+    const menschen = st.personen.filter((p) => p.bot !== 'fuell');
+    const weg = menschen.filter((p) => p.weg);
     buehne.appendChild(el('div', { class: 'kopf' }, [el('div', {}, [el('h1', { text: '👥 Rea-Team' }), el('p', { class: 'unter', text: st.personen.length + ' angemeldet. Die App lost Gruppen zu viert aus (bei Bedarf 3 oder 5).' })]), qrKlein()]));
-    buehne.appendChild(el('button', { class: 'gross', text: '🎲 Teams auslosen', onclick: () => lehrer({ typ: 'einteilen' }) }));
+    buehne.appendChild(el('div', { class: 'namen' }, menschen.map(namensKnopf)));
+    if (weg.length) buehne.appendChild(el('p', { class: 'klein', style: 'max-width:1100px', text: '💤 ' + weg.map((p) => p.name).join(', ') + ': Handy seit über ' + Math.round(WEG_MS / 60000) + ' Minuten nicht verbunden (doppelt angemeldet oder nicht da?) – wird nicht ausgelost. Öffnet das Handy die App wieder, kommt die Person automatisch ins kleinste Team.' }));
+    const doppelt = doppeltHinweis(st);
+    if (doppelt) buehne.appendChild(doppelt);
+    buehne.appendChild(el('button', { class: 'gross', text: '🎲 Teams auslosen (' + (menschen.length - weg.length) + ' Personen)', onclick: () => lehrer({ typ: 'einteilen' }) }));
     return;
   }
   // Runde 0 = Proberunde. rt.runde ist null, solange noch keine Runde vorbereitet wurde.
@@ -402,6 +482,8 @@ function rtSeite(st) {
     knoepfe.appendChild(el('button', { class: alleFertig ? 'gross' : '', style: 'margin:0', text: alleFertig ? '✔ Runde abschließen' : '⏹ Runde beenden', onclick: () => lehrer({ typ: 'stopp' }) }));
   }
   buehne.appendChild(knoepfe);
+  const doppelt = doppeltHinweis(st);
+  if (doppelt) buehne.appendChild(doppelt);
   if (rt.vorbereitet && !rt.laeuft && R) {
     if (R.bild) buehne.appendChild(el('img', { class: 'rundenbild', src: R.bild, alt: '' }));
     buehne.appendChild(el('p', { class: 'lage', text: R.lage }));
@@ -440,6 +522,14 @@ function rtSeite(st) {
     raster.appendChild(kasten);
   }
   buehne.appendChild(raster);
+  // Beim Auslosen nicht verbunden: kommen von selbst ins kleinste Team, sobald das Handy die App öffnet
+  const ohne = st.personen.filter((p) => p.bot !== 'fuell' && !teamVon(st, p.id));
+  if (ohne.length) {
+    buehne.appendChild(el('div', { class: 'ohne-team' }, [
+      el('b', { text: '💤 Ohne Team: ' }), el('span', { class: 'namen', style: 'display:inline-flex;margin:0' }, ohne.map(namensKnopf)),
+      el('div', { class: 'klein', text: 'Beim Auslosen nicht verbunden. Sobald das Handy die App öffnet, kommt die Person automatisch ins kleinste Team. Name antippen: „In ein Team setzen“ oder „Doppelt angemeldet“.' }),
+    ]));
+  }
   // „Das war knifflig“: Schritte mit den meisten Fehlern bzw. der längsten Zeit
   if (nr && rt.gruppen.some((g) => g.r && g.r.ende)) {
     const f = {}, z = {};

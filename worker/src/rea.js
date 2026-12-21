@@ -6,8 +6,9 @@
  *   GET  /api/r/ws?raum=&schluessel= | &geraeteId=  Live-Verbindung (Beamer bzw. Handy)
  *   GET  /api/r/stand?raum=&schluessel=             Beamer-Stand (Reserve)
  *   GET  /api/r/zustand?raum=&geraeteId=            Handy-Stand (Reserve)
- *   POST /api/r/anmelden { raum, geraeteId, name, bestaetigt? }
- *   POST /api/r/lehrer   { raum, schluessel, typ, … }   phase, takt, jacke, einteilen, verschieben, runde, start, stopp, medaille, entfernen
+ *   POST /api/r/anmelden { raum, geraeteId, name, bestaetigt?, aehnlichOk? }   409 „name“ (gleicher Name) bzw. „aehnlich“ (Angel ↔ Angel K.)
+ *   POST /api/r/lehrer   { raum, schluessel, typ, … }   phase, takt, jacke, einteilen, verschieben, runde, start, stopp, medaille, entfernen,
+ *                                                       zusammen { id, mit }, dazu { id }, bot…
  *   POST /api/r/melden   { raum, geraeteId, teil: 'tag'|'takt'|'o2', … }
  *   POST /api/r/spiel    { raum, geraeteId, typ: 'verstanden'|'knopf', knopf? }
  *   GET  /api/r/protokoll?raum=&schluessel=         Protokoll für die Fehlersuche (alle Klicks, Verbindungen, Lehrkraft-Aktionen + ganzer Stand)
@@ -25,6 +26,7 @@ const SCHLUESSEL_MUSTER = /^[A-Za-z0-9]{20,64}$/;
 const NAME_MUSTER = /^[A-Za-z0-9ÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž _.-]+$/;
 const MAX_KOERPER = 2000;
 const ONLINE_ABFRAGE_MS = 12000;
+const KONTAKT_MERKEN_MS = 60000;   // „zuletzt gesehen“ bei Abfragen höchstens einmal pro Minute speichern
 const LOG_BLOCK = 200;          // Protokoll: so viele Einträge je gespeichertem Block
 const LOG_MAX_BLOECKE = 300;    // höchstens 60 000 Einträge je Raum (danach wird nichts mehr protokolliert)
 
@@ -122,7 +124,7 @@ export async function reaAnfrage(request, env, weg, url, antwort, fehlerStatus, 
       if (weg === '/api/r/anmelden') {
         const name = namePruefen(d.name);
         if (!name) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-        erg = await s.anmelden(geraeteId, name, d.bestaetigt === true);
+        erg = await s.anmelden(geraeteId, name, d.bestaetigt === true, d.aehnlichOk === true);
       } else if (weg === '/api/r/melden') {
         erg = await s.melden(geraeteId, d);
       } else {
@@ -276,6 +278,11 @@ export class ReaRaum extends DurableObject {
       if (a.id && (ziel === 'alle' || ziel.has(a.id))) senden(ws, R.handyAnsicht(d.st, a.id, jetzt));
     }
   }
+  // Protokoll: Person ist (als Nachzüglerin) ins kleinste Team gekommen
+  nachgerueckt(st, id) {
+    const g = st.rt ? st.rt.gruppen.find((x) => x.mitglieder.includes(id)) : null;
+    this.notieren({ t: Date.now(), id, nachruecken: g ? g.id : '' });
+  }
   gruppeVon(st, id) {
     if (!st.rt) return [id];
     const g = st.rt.gruppen.find((x) => x.mitglieder.includes(id));
@@ -300,9 +307,10 @@ export class ReaRaum extends DurableObject {
     } else {
       this.ctx.acceptWebSocket(server, ['tn', 'tn:' + id]);
       server.serializeAttachment({ rolle: 'tn', id });
+      this.notieren({ t: Date.now(), id, verbindung: 'ws', geraet: kurzGeraet(request.headers.get('User-Agent')) });
+      await this.kontakt(d, id, true);
       senden(server, R.handyAnsicht(d.st, id, Date.now()));
       this.planen(null);
-      this.notieren({ t: Date.now(), id, verbindung: 'ws', geraet: kurzGeraet(request.headers.get('User-Agent')) });
     }
     await this.logSichern();
     return new Response(null, { status: 101, webSocket: client });
@@ -322,7 +330,22 @@ export class ReaRaum extends DurableObject {
     try { ws.close(code === 1005 ? 1000 : code, 'tschüss'); } catch (e) { /* zu */ }
     this.planen(null);
     const a = anhang(ws);
-    await this.logEintrag(a.rolle === 'tn' ? { t: Date.now(), id: a.id || null, verbindung: 'zu', code } : { t: Date.now(), verbindung: 'beamer-zu', code });
+    if (a.rolle !== 'tn' || !a.id) { await this.logEintrag({ t: Date.now(), verbindung: 'beamer-zu', code }); return; }
+    const d = await this.laden();
+    if (!d) return;
+    this.notieren({ t: Date.now(), id: a.id, verbindung: 'zu', code });
+    await this.kontakt(d, a.id, false);   // „zuletzt gesehen“ = jetzt (sonst gälte ein langes offenes Handy gleich als weg)
+  }
+
+  /* Ein Handy hat sich gemeldet: „zuletzt gesehen“ merken; ohne Team (beim Auslosen nicht verbunden) → ins kleinste Team.
+   * Speichert Stand und Protokoll. */
+  async kontakt(d, id, nachruecken) {
+    if (!d.st.personen[id]) { await this.logSichern(); return false; }
+    const neu = R.kontakt(d.st, id, Date.now(), nachruecken);
+    if (neu) this.nachgerueckt(d.st, id);
+    await this.sichern(d.st);
+    if (neu) this.planen(this.gruppeVon(d.st, id));
+    return neu;
   }
   async webSocketError() { this.planen(null); }
 
@@ -339,16 +362,23 @@ export class ReaRaum extends DurableObject {
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     const neu = !this.online().has(id);
     this.abfragen.set(id, Date.now());
-    if (neu) { this.planen(null); this.notieren({ t: Date.now(), id, verbindung: 'abfrage' }); await this.logSichern(); }
+    if (neu) { this.planen(null); this.notieren({ t: Date.now(), id, verbindung: 'abfrage' }); }
+    const p = d.st.personen[id];
+    if (neu || (p && Date.now() - (p.da || 0) > KONTAKT_MERKEN_MS)) await this.kontakt(d, id, true);
     return R.handyAnsicht(d.st, id, Date.now());
   }
 
-  async anmelden(id, name, bestaetigt) {
+  async anmelden(id, name, bestaetigt, aehnlichOk) {
     const d = await this.laden();
     if (!d) return { ok: false, grund: 'unbekannt' };
-    const erg = R.anmelden(d.st, id, name, bestaetigt, Date.now());
-    this.notieren({ t: Date.now(), id: erg.geraeteId || id, anmelden: erg.ok ? (bestaetigt ? 'bestaetigt' : 'ok') : erg.grund });
+    const erg = R.anmelden(d.st, id, name, bestaetigt, Date.now(), { aehnlichOk });
+    const e = { t: Date.now(), id: erg.geraeteId || id, anmelden: erg.ok ? (erg.weiter ? 'weiter' : bestaetigt ? 'bestaetigt' : aehnlichOk ? 'anders' : 'ok') : erg.grund };
+    if (erg.geraeteId && erg.geraeteId !== id) e.von = id;   // anderes Handy übernimmt den Eintrag
+    if (erg.vorhanden) e.vorhanden = erg.vorhanden;          // Rückfrage: Diesen Namen gibt es (so ähnlich) schon
+    this.notieren(e);
     if (!erg.ok) { await this.logSichern(); return erg; }
+    // Bekannter Eintrag ohne Team (beim Auslosen nicht verbunden, z. B. „Ja, ich bin Angel“) → ins kleinste Team
+    if (R.kontakt(d.st, erg.geraeteId, Date.now(), true)) this.nachgerueckt(d.st, erg.geraeteId);
     await this.sichern(d.st);
     this.planen(d.st.rt ? this.gruppeVon(d.st, erg.geraeteId) : null);
     return { ...R.handyAnsicht(d.st, erg.geraeteId, Date.now()), geraeteId: erg.geraeteId };
@@ -359,6 +389,8 @@ export class ReaRaum extends DurableObject {
     if (!d) return { ok: false, grund: 'unbekannt' };
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     if (!R.melden(d.st, id, m, Date.now())) return { ok: false, grund: 'ungueltig' };
+    const neu = R.kontakt(d.st, id, Date.now(), true);
+    if (neu) this.nachgerueckt(d.st, id);
     if (!m.live) {   // Takt-Live-Meldungen (sehr häufig) nicht protokollieren
       const e = { t: Date.now(), id, melden: String(m.teil || '').slice(0, 10) };
       if (typeof m.status === 'string') e.status = m.status.slice(0, 12);
@@ -367,7 +399,7 @@ export class ReaRaum extends DurableObject {
       this.notieren(e);
     }
     await this.sichern(d.st);
-    this.planen(null);
+    this.planen(neu ? this.gruppeVon(d.st, id) : null);
     return { ok: true };
   }
 
@@ -377,6 +409,7 @@ export class ReaRaum extends DurableObject {
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
     const erg = R.mitProtokoll((e) => this.notieren(e), () => R.spielen(d.st, id, a, Date.now()));
     if (!erg.ok) { await this.logSichern(); return erg; }
+    R.kontakt(d.st, id, Date.now(), false);
     // „Verstanden“ in der laufenden Runde betrifft nur das eigene Handy. Beim Start („Ich leite!“ – „Verstanden!“)
     // müssen alle im Team den neuen Stand sehen: die Teamleitung die Liste „Noch nicht bestätigt“ und alle den Rundenbeginn.
     if (a.typ === 'verstanden') { await this.sichern(d.st); this.planen(erg.ergebnis === 'start' ? this.gruppeVon(d.st, id) : [id]); return erg; }
@@ -399,12 +432,13 @@ export class ReaRaum extends DurableObject {
       this.planen('alle');
       return R.beamerAnsicht(d.st, Date.now(), this.online());
     }
-    const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'abfrage', 'botDazu', 'botWeg', 'botAn', 'botAus', 'bots'];
+    const erlaubt = ['phase', 'takt', 'jacke', 'einteilen', 'verschieben', 'runde', 'start', 'stopp', 'medaille', 'entfernen', 'zusammen', 'dazu', 'abfrage', 'botDazu', 'botWeg', 'botAn', 'botAus', 'bots'];
     if (!erlaubt.includes(typ)) return { ok: false, grund: 'ungueltig' };
-    const k = { typ, phase: String(m.phase || ''), an: m.an === true, start: m.start === true, id: String(m.id || ''), nr: Number(m.nr), keine: m.keine === true };
+    const k = { typ, phase: String(m.phase || ''), an: m.an === true, start: m.start === true, id: String(m.id || ''), mit: String(m.mit || ''), nr: Number(m.nr), keine: m.keine === true };
+    const mitName = typ === 'zusammen' && d.st.personen[k.mit] ? d.st.personen[k.mit].name : null;   // fürs Protokoll (Eintrag ist danach weg)
     // Bots spielen über dieselbe Spiellogik – ihre Aktionen landen mit „bot: 1“ im Protokoll
     let aktionen = 0;
-    if (!R.mitProtokoll((e) => { aktionen++; this.notieren(e); }, () => R.lehrer(d.st, k, Date.now()))) {
+    if (!R.mitProtokoll((e) => { aktionen++; this.notieren(e); }, () => R.lehrer(d.st, k, Date.now(), this.online()))) {
       // Ein Bot kann etwas getan haben, das niemand sehen muss (z. B. Drück-Meldung alle 3 s): trotzdem speichern
       if (typ === 'bots' && aktionen) await this.sichern(d.st);
       return { ok: false, grund: 'ungueltig' };
@@ -415,6 +449,8 @@ export class ReaRaum extends DurableObject {
       if (typ === 'runde') e.nr = k.nr;
       if (typ === 'phase') e.phase = k.phase;
       if (typ === 'takt' || typ === 'jacke' || typ === 'medaille') e.an = typ === 'jacke' ? k.start : typ === 'medaille' ? !k.keine : k.an;
+      if (typ === 'zusammen') { e.mit = k.mit; e.mitName = mitName; }
+      if (typ === 'einteilen') e.ohne = Object.keys(d.st.personen).filter((id) => !d.st.rt.gruppen.some((g) => g.mitglieder.includes(id)));   // nicht verbunden → nicht ausgelost
       this.notieren(e);
     }
     if (typ !== 'abfrage') await this.sichern(d.st);

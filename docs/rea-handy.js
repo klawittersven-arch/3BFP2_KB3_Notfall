@@ -17,7 +17,7 @@ const app = document.getElementById('app');
 const leiste = document.getElementById('leiste');
 const PERSON = SPEICHER + '-person';
 const TEIL = ['tag', 'takt', 'rt', 'o2'].includes(PARAM.get('teil')) ? PARAM.get('teil') : '';
-const s = { raum: '', geraeteId: '', name: '', anmeldend: false, stand: null, verb: null, verbunden: true, modul: null, tag: null, takt: {}, letzterStand: '' };
+const s = { raum: '', geraeteId: '', name: '', eigen: false, anmeldend: false, stand: null, verb: null, verbunden: true, modul: null, tag: null, takt: {}, letzterStand: '' };
 let uhrTimer = null;
 
 /* ---------- Hilfen ---------- */
@@ -42,7 +42,8 @@ function jetzt() { return s.verb ? s.verb.jetzt() : Date.now(); }
 function mmss(ms) { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), sek = Math.floor(ms / 1000) % 60; return m + ':' + (sek < 10 ? '0' : '') + sek; }
 function speichern() {
   try {
-    if (!T.test) localStorage.setItem(PERSON, JSON.stringify({ klasse: s.raum, name: s.name, geraeteId: s.geraeteId }));
+    // eigen: Die Person hat bei einem ähnlichen Namen „Nein, ich bin jemand anderes“ getippt → beim stillen Anmelden nicht wieder fragen
+    if (!T.test) localStorage.setItem(PERSON, JSON.stringify({ klasse: s.raum, name: s.name, geraeteId: s.geraeteId, eigen: s.eigen || undefined }));
     localStorage.setItem(SPEICHER, JSON.stringify({ raum: s.raum, geraeteId: s.geraeteId, name: s.name, um: Date.now(), tag: s.tag, takt: s.takt }));
   } catch (e) { /* privat */ }
 }
@@ -70,6 +71,7 @@ function anmeldung(fehler) {
   const vor = el('input', { id: 'vor', maxlength: '16', placeholder: 'z. B. Lea', autocomplete: 'given-name', value: teile[1] || '' });
   const nach = el('input', { id: 'nach', maxlength: '1', placeholder: 'z. B. M', autocomplete: 'off', style: 'width:4.5em;text-transform:uppercase', value: teile[2] || '' });
   const info = el('p', { class: 'fehler', text: fehler || '' });
+  let anders = false;   // „Nein, ich bin jemand anderes“ getippt → mit Anfangsbuchstaben nicht noch einmal nach dem ähnlichen Namen fragen
   const kn = KLASSEN.map((k) => el('button', { class: 'zweit klasse' + (k.raum === klasse ? ' gewaehlt' : ''), 'data-raum': k.raum, text: k.name, onclick: () => {
     klasse = k.raum;
     kn.forEach((b) => b.classList.toggle('gewaehlt', b.getAttribute('data-raum') === klasse));
@@ -84,18 +86,33 @@ function anmeldung(fehler) {
     if (C.SPERRWOERTER.some((w) => klein.indexOf(w) >= 0)) { info.textContent = 'Bitte Ihren echten Vornamen eingeben.'; return; }
     knopf.disabled = true; info.textContent = 'Einen Moment …';
     if (s.raum && s.raum !== klasse) { s.tag = null; s.takt = {}; }
-    s.raum = klasse; s.name = name; s.geraeteId = s.geraeteId || zufallsId();
-    anmelden(false);
-    function anmelden(bestaetigt) {
-      const k = { raum: s.raum, geraeteId: s.geraeteId, name };
+    s.raum = klasse; s.name = name; s.eigen = anders; s.geraeteId = s.geraeteId || zufallsId();
+    anmelden(false, anders ? { aehnlichOk: true } : {});
+    // extra.name: „Ja, ich bin …“ bei ähnlichem Namen → mit dem vorhandenen Namen anmelden; extra.aehnlichOk: „Nein, jemand anderes“
+    function anmelden(bestaetigt, extra = {}) {
+      const k = { raum: s.raum, geraeteId: s.geraeteId, name: extra.name || name };
       if (bestaetigt) k.bestaetigt = true;
+      if (extra.aehnlichOk) k.aehnlichOk = true;
       T.senden('/anmelden', k).then((x) => {
+        if (x.status === 409 && x.d && x.d.grund === 'aehnlich') {
+          // Ähnlicher Name (z. B. „Angel“ ↔ „Angel K.“): meist dieselbe Person mit anderem Handy, Browser oder QR-Code
+          knopf.disabled = false; info.textContent = '';
+          const vorhanden = String(x.d.vorhanden || '');
+          const frage = el('div', { class: 'namensfrage' }, [
+            el('p', { text: 'In Ihrer Klasse ist schon „' + vorhanden + '“ angemeldet. Sind Sie das – zum Beispiel auf einem anderen Handy, in einem anderen Browser oder nach einem anderen QR-Code?' }),
+            el('button', { class: 'gross', text: 'Ja, ich bin „' + vorhanden + '“', onclick: () => { frage.remove(); knopf.disabled = true; info.textContent = 'Einen Moment …'; anmelden(true, { name: vorhanden }); } }),
+            el('button', { class: 'zweit', text: 'Nein, ich bin jemand anderes', onclick: () => { frage.remove(); knopf.disabled = true; info.textContent = 'Einen Moment …'; s.eigen = true; anmelden(false, { aehnlichOk: true }); } }),
+          ]);
+          const alt = app.querySelector('.namensfrage'); if (alt) alt.remove();
+          knopf.parentNode.insertBefore(frage, knopf);
+          return;
+        }
         if (x.status === 409 && x.d && x.d.grund === 'name') {
           knopf.disabled = false; info.textContent = '';
           const frage = el('div', { class: 'namensfrage' }, [
             el('p', { text: 'Den Namen „' + (x.d.vorhanden || name) + '“ gibt es in Ihrer Klasse schon. Sind Sie das – zum Beispiel auf einem anderen Handy oder in einem anderen Browser?' }),
             el('button', { class: 'gross', text: 'Ja, das bin ich', onclick: () => { frage.remove(); knopf.disabled = true; info.textContent = 'Einen Moment …'; anmelden(true); } }),
-            el('button', { class: 'zweit', text: 'Nein, ich bin jemand anderes', onclick: () => { frage.remove(); nach.focus(); info.textContent = 'Dann ergänzen Sie bitte den Anfangsbuchstaben Ihres Nachnamens.'; } }),
+            el('button', { class: 'zweit', text: 'Nein, ich bin jemand anderes', onclick: () => { frage.remove(); anders = true; nach.focus(); info.textContent = 'Dann ergänzen Sie bitte den Anfangsbuchstaben Ihres Nachnamens.'; } }),
           ]);
           const alt = app.querySelector('.namensfrage'); if (alt) alt.remove();
           knopf.parentNode.insertBefore(frage, knopf);
@@ -103,7 +120,7 @@ function anmeldung(fehler) {
         }
         if (x.status === 200 && x.d && x.d.ok) {
           if (typeof x.d.geraeteId === 'string' && /^[a-z0-9]{8,40}$/.test(x.d.geraeteId)) s.geraeteId = x.d.geraeteId;
-          if (x.d.ich && x.d.ich.name) s.name = x.d.ich.name;
+          s.name = x.d.ich && x.d.ich.name ? x.d.ich.name : k.name;
           speichern(); verbinden(); s.stand = x.d; zeigen(true); fortschrittNachmelden();
         } else {
           knopf.disabled = false;
@@ -130,15 +147,21 @@ function anmeldung(fehler) {
 function autoAnmelden() {
   if (s.anmeldend || !s.name) return;
   s.anmeldend = true;
-  T.senden('/anmelden', { raum: s.raum, geraeteId: s.geraeteId, name: s.name }).then((x) => {
+  const k = { raum: s.raum, geraeteId: s.geraeteId, name: s.name };
+  if (s.eigen) k.aehnlichOk = true;
+  T.senden('/anmelden', k).then((x) => {
     s.anmeldend = false;
     if (x.status === 200 && x.d && x.d.ok) {
+      const vorher = s.geraeteId;
       if (typeof x.d.geraeteId === 'string' && /^[a-z0-9]{8,40}$/.test(x.d.geraeteId)) s.geraeteId = x.d.geraeteId;
       if (x.d.ich && x.d.ich.name) s.name = x.d.ich.name;
       speichern(); s.stand = x.d; zeigen(false); fortschrittNachmelden();
-      if (s.verb) s.verb.neu();
+      // Am Beamer zusammengeführt: Dieses Handy gehört jetzt zu einem anderen Eintrag → mit der neuen Kennung verbinden
+      if (s.geraeteId !== vorher) verbinden(); else if (s.verb) s.verb.neu();
     } else if (x.status === 409) {
-      anmeldung('Den Namen „' + s.name + '“ gibt es in Ihrer Klasse schon. Tippen Sie auf „Mitmachen“.');
+      anmeldung(x.d && x.d.grund === 'aehnlich'
+        ? 'In Ihrer Klasse ist schon „' + (x.d.vorhanden || '') + '“ angemeldet. Tippen Sie auf „Mitmachen“.'
+        : 'Den Namen „' + s.name + '“ gibt es in Ihrer Klasse schon. Tippen Sie auf „Mitmachen“.');
     } else if (x.status === 410) {
       anmeldung('Sie wurden von der Lehrkraft entfernt.');
     }
@@ -1094,7 +1117,7 @@ const alt = laden();
 const p0 = person();
 const urlK = PARAM.get('klasse');
 if (!T.test && p0 && (!urlK || urlK === p0.klasse)) {
-  Object.assign(s, { raum: p0.klasse, geraeteId: p0.geraeteId || zufallsId(), name: p0.name });
+  Object.assign(s, { raum: p0.klasse, geraeteId: p0.geraeteId || zufallsId(), name: p0.name, eigen: p0.eigen === true });
   if (alt && alt.raum === p0.klasse) Object.assign(s, { tag: alt.tag || null, takt: alt.takt || {} });
   verbinden();
   app.innerHTML = '<p class="hinweis">Verbinde …</p>';
