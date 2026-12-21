@@ -4,7 +4,7 @@
  *   node werkzeuge/protokoll_lesen.js Datei.json --alles                                   → auch jede Drück-Meldung
  * Das Protokoll kommt vom Beamer: ☰ → „📋 Protokoll herunterladen (Fehlersuche)“. */
 import { readFileSync } from 'node:fs';
-import { KNOEPFE } from '../docs/rea-spiel.js';
+import { KNOEPFE, namenAehnlich } from '../docs/rea-spiel.js';
 
 const args = process.argv.slice(2);
 const datei = args.find((a) => !a.startsWith('--') && !/^[A-F0-3]$/.test(a));
@@ -14,7 +14,10 @@ const P = JSON.parse(readFileSync(datei, 'utf8'));
 const E = P.eintraege || [];
 const nurTeam = opt('team'), nurRunde = opt('runde') !== null ? Number(opt('runde')) : null, alles = !!opt('alles');
 
-const name = (id) => (id && P.personen[id] ? P.personen[id].name : id ? '(' + String(id).slice(0, 6) + ')' : '–');
+// Am Beamer zusammengeführte Einträge stehen nicht mehr in „personen“ – ihr Name steht beim Eintrag „zusammen“
+const altNamen = {};
+for (const e of E) if (e.lehrer === 'zusammen' && e.mit && e.mitName) altNamen[e.mit] = e.mitName;
+const name = (id) => (id && P.personen[id] ? P.personen[id].name : id && altNamen[id] ? altNamen[id] + ' (zusammengeführt)' : id ? '(' + String(id).slice(0, 6) + ')' : '–');
 const zeit = (t) => { const d = new Date(t); return d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }) + '.' + String(Math.floor((t % 1000) / 100)); };
 const sek = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
 const knopf = (k) => (KNOEPFE[k] ? '„' + KNOEPFE[k].text + '“' : k);
@@ -88,6 +91,15 @@ for (const e of E.filter((x) => x.verbindung && x.id)) { const v = verb[e.id] ||
 for (const [id, v] of Object.entries(verb)) {
   if (v.zu >= 5 || v.abfrage >= 3) hinweise.push('Verbindung ' + name(id) + ' (' + [...v.geraet].join(', ') + '): ' + v.auf + '× verbunden, ' + v.zu + '× getrennt' + (v.abfrage ? ', ' + v.abfrage + '× nur Abfrage (WebSocket gesperrt?)' : ''));
 }
+// 7) Doppelt angemeldet? Ähnliche Namen („Angel“ ↔ „Angel K.“, „Jacy“ ↔ „Jacky“) mit Gerät und letzter Verbindung
+const menschen = Object.keys(P.personen).filter((id) => P.personen[id].bot !== 'fuell');
+const zuletzt = (id) => { let t = 0; for (const e of E) if (e.id === id && !e.bot && !e.rettung && !e.lehrer && e.t > t) t = e.t; return t; };   // nur das Handy selbst (ohne Bot, Failsafe, Lehrkraft)
+for (let i = 0; i < menschen.length; i++) for (let j = i + 1; j < menschen.length; j++) {
+  const a = menschen[i], c = menschen[j];
+  if (!namenAehnlich(P.personen[a].name, P.personen[c].name)) continue;
+  const info = (id) => name(id) + ' (' + ([...((verb[id] || {}).geraet || [])].join(', ') || '?') + ', zuletzt ' + (zuletzt(id) ? zeit(zuletzt(id)) : '–') + (P.personen[id].bot ? ', 🤖 ' + P.personen[id].bot : '') + ')';
+  hinweise.push('Doppelt angemeldet? ' + info(a) + ' und ' + info(c));
+}
 console.log('AUFFÄLLIGKEITEN (' + hinweise.length + ')');
 for (const h of hinweise) console.log(' • ' + h);
 if (!hinweise.length) console.log(' – keine –');
@@ -103,9 +115,11 @@ for (const e of E) {
   if ((nurTeam || nurRunde !== null) && !(e.team && passt(e)) && !e.lehrer) continue;
   if (e.typ === 'drueck' && !alles) { druecken++; continue; }
   let z = zeit(e.t) + ' ';
-  if (e.lehrer) z += '👩‍🏫 Lehrkraft: ' + e.lehrer + (e.nr !== undefined ? ' ' + e.nr : '') + (e.phase ? ' ' + e.phase : '') + (e.id ? ' ' + name(e.id) : '');
+  if (e.lehrer) z += '👩‍🏫 Lehrkraft: ' + e.lehrer + (e.nr !== undefined ? ' ' + e.nr : '') + (e.phase ? ' ' + e.phase : '') + (e.id ? ' ' + name(e.id) : '') + (e.mit ? ' ← ' + name(e.mit) : '')
+    + (e.ohne && e.ohne.length ? ' (nicht ausgelost, weil nicht verbunden: ' + e.ohne.map(name).join(', ') + ')' : '');
+  else if (e.nachruecken !== undefined) z += '➕ ' + name(e.id) + ' rückt nach → Team ' + e.nachruecken;
   else if (e.verbindung) z += '📶 ' + (e.id ? name(e.id) : 'Beamer') + ': ' + e.verbindung + (e.geraet ? ' (' + e.geraet + ')' : '') + (e.code ? ' Code ' + e.code : '');
-  else if (e.anmelden) z += '👋 ' + name(e.id) + ' meldet sich an: ' + e.anmelden;
+  else if (e.anmelden) z += '👋 ' + name(e.id) + ' meldet sich an: ' + e.anmelden + (e.vorhanden ? ' (Rückfrage: „' + e.vorhanden + '“ gibt es schon)' : '') + (e.von ? ' – von anderem Handy (' + String(e.von).slice(0, 6) + ')' : '');
   else if (e.rettung && !e.typ) z += '🛟 Team ' + e.team + ' ' + rundeName(e.nr) + ' S' + ((e.schritt || 0) + 1) + ' · Failsafe: ' + e.rettung + (e.id ? ' (' + name(e.id) + ')' : '');
   else if (e.melden) z += '📝 ' + name(e.id) + ' ' + e.melden + (e.karte !== undefined ? ' Karte ' + e.karte : '') + (e.status ? ' ' + e.status : '') + (e.score !== undefined ? ' ' + e.score + ' P.' : '');
   else {

@@ -85,8 +85,8 @@ function antwort(weg, k) {
   const jetzt = Date.now();
   if (weg === '/raum') { return { status: 200, d: { ok: true, raum: RAUM, schluessel: SCHLUESSEL } }; }
   if (weg === '/anmelden') {
-    const e = R.anmelden(st, k.geraeteId, k.name, !!k.bestaetigt, jetzt);
-    if (!e.ok) return { status: e.grund === 'name' ? 409 : 410, d: e };
+    const e = R.anmelden(st, k.geraeteId, k.name, !!k.bestaetigt, jetzt, { aehnlichOk: !!k.aehnlichOk });
+    if (!e.ok) return { status: e.grund === 'name' || e.grund === 'aehnlich' ? 409 : 410, d: e };
     return { status: 200, d: Object.assign(R.handyAnsicht(st, e.geraeteId, jetzt), { geraeteId: e.geraeteId }) };
   }
   if (weg === '/melden') return { status: 200, d: { ok: R.melden(st, k.geraeteId, k, jetzt) } };

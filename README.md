@@ -91,6 +91,7 @@ Kleine Tippfehler gehen auch direkt in `docs/inhalte.js` (dann meldet `tests/inh
 - Handys melden nur: Gruppenschritte, Check-Stand („3 von 5“, Leben), Kennungen falscher Antworten (z. B. `c3`),
   Zahl der Zusatzfragen, Einstiegs-Stimmen (der Beamer erhält nur Summen).
 - Ein Raum wird nach 6 Stunden automatisch gelöscht. Keine Noten. Cloudflare-Protokolle sind abgeschaltet.
+- Reanimation: Je Person merkt sich der Raum, wann sich das Handy zuletzt gemeldet hat (für das Auslosen der Teams).
 - Reanimation: Das Protokoll zur Fehlersuche (Klicks, Verbindungen, Gerätetyp; Namen nur im Export) liegt im Raum und wird mit ihm gelöscht
   (4 Stunden ohne Nutzung) – „Neu beginnen“ löscht es sofort.
 
@@ -117,7 +118,7 @@ am Beamer weiter (Takt, Jacke, Rea-Team …), folgen die Handys dem Beamer. AB 3
 
 Reiter am Beamer: Start · Christins Tag · Takt 1 (Takt vom Beamer, 110/min) · Takt 2 (ohne Takt) · Takt-Ergebnis ·
 Jacke (2 Minuten, Takt nur in den ersten und letzten 30 s) · Rea-Team · Rangliste · AB 3.
-Klick auf einen Namen: ⛔ keine Medaille oder entfernen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
+Klick auf einen Namen: ⛔ keine Medaille, entfernen, 🔗 doppelt angemeldet (zusammenführen) oder ➕ in ein Team setzen. Medaillen: Christins Tag und AB 3 nach Reihenfolge des Fertigwerdens
 (🥇 🥈 🥉 👍 für Platz 1–4), Takt-Trainer nach Qualität (🥇 ab 85, 🥈 ab 70, 🥉 ab 50 Punkten), Rea-Team-Rangliste nach Punkten.
 
 Christins Tag: keine Strafen – die Antwortknöpfe sind nur kurz grau (Lesebalken, 2 s bzw. 3 s). Vor der ersten 12-Uhr-Karte
@@ -191,6 +192,38 @@ Einstellen: `RETTUNG_MS` und `RETTUNG_NOTRUF_MS` in `docs/rea-spiel.js`. Test: `
 **Tests:** `node tests/push.test.mjs` prüft nach jeder Aktion, ob jedes Handy den richtigen Stand zeigt, und spielt
 Proberunde und Runden 1–3 mit Zufallsklicks durch (Teamgröße mit `PERSONEN=9 node tests/push.test.mjs` ändern).
 `node tests/protokoll.test.mjs` prüft Protokoll, Export, „Neu beginnen“ und Bots.
+`node tests/doppelt.test.mjs` spielt die doppelte Anmeldung aus 3BFP2/2 nach (siehe unten).
+
+### Doppelt angemeldet (seit 21.12.2026)
+
+**Was passiert war (Test in 3BFP2/2, 21.12.2026):** Angel hat sich um 15:03 in Chrome als „Angel“ angemeldet. Um 16:07 hat sie
+einen anderen QR-Code gescannt; das Handy öffnete den Link im Browser einer Scanner-App (eigener Speicher, kennt die Anmeldung
+nicht). Dort tippte sie „Angel K.“. Die Rückfrage gab es bis dahin nur bei genau gleichem Namen, also entstand ein zweiter
+Eintrag. Beim Auslosen (16:06) kam das alte, seit 15:13 nicht mehr verbundene „Angel“ in Team E. Angel setzte sich zu Team E,
+ihr Handy spielte aber als Nachzüglerin „Angel K.“ in Team A. Ebenso wahrscheinlich „Jacy“ (iPad) und „Jacky“ (iPhone).
+Beide QR-Codes (Beamer `rea.html?klasse=k2`, AB 2 `rea.html?teil=rt`) führen in denselben Raum – entscheidend ist der Browser.
+
+**Drei Gegenmittel:**
+1. **Rückfrage bei ähnlichem Namen:** gleicher Vorname, wobei höchstens einer einen Anfangsbuchstaben hat („Angel“ ↔ „Angel K.“),
+   oder ein Buchstabe Unterschied ab 4 Buchstaben („Jacy“ ↔ „Jacky“, „Lina“ ↔ „Lena“). „Lena K.“ und „Lena M.“ gelten als
+   verschieden. Das Handy fragt: „In Ihrer Klasse ist schon ‚Angel‘ angemeldet. Sind Sie das …?“ – **„Ja, ich bin ‚Angel‘“**
+   übernimmt den vorhandenen Eintrag (mit Team und Ergebnissen; ein Ersatz-Bot hört auf), **„Nein, ich bin jemand anderes“**
+   legt einen eigenen Eintrag an (das Handy merkt sich das und fragt beim stillen Neu-Anmelden nicht wieder).
+2. **Auslosen nur mit verbundenen Handys:** Am Beamer stehen vor dem Auslosen alle Namen; 💤 = Handy seit über 10 Minuten nicht
+   verbunden (`WEG_MS` in `docs/rea-spiel.js`). Diese Einträge werden nicht ausgelost. Öffnet das Handy die App wieder (Verbindung,
+   Abfrage, Anmeldung, Meldung), kommt die Person automatisch ins kleinste Team. Unter den Teams steht „💤 Ohne Team“; Name antippen
+   → „➕ In ein Team setzen“. Der Server merkt sich dafür je Person, wann sich das Handy zuletzt gemeldet hat.
+   (In der Stunde vom 21.12. waren beim Auslosen auch Amel, Mazembe und Charles kurz nicht verbunden – sie wären 3 s bis 3 min später
+   automatisch nachgerückt.)
+3. **Zusammenführen am Beamer:** Bei ähnlichen Namen zeigt der Beamer (Start und Rea-Team) „⚠️ Doppelt angemeldet?“. Sind beide in
+   Teams, tippt die Lehrkraft das Team an, bei dem die Person sitzt („Sitzt bei: 🐧 Team Pinguin (als ‚Angel‘)“); sonst
+   „🔗 Zusammenführen“. „Verschiedene Personen“ blendet den Hinweis auf diesem Laptop aus. Für alle anderen Fälle: Name antippen →
+   „🔗 Doppelt angemeldet …“ → zweiten Eintrag wählen. Der zweite Eintrag wird gelöscht; sein Handy meldet sich still beim bleibenden
+   Eintrag an und spielt dort weiter. Hat der bleibende Eintrag kein Team, übernimmt er Platz und Rolle des gelöschten.
+
+Im Protokoll: Rückfragen (`anmelden: aehnlich` mit dem vorhandenen Namen), `bestaetigt`/`weiter` mit dem neuen Handy,
+`einteilen` mit den nicht ausgelosten Einträgen (`ohne`), `nachruecken`, `zusammen`. `werkzeuge/protokoll_lesen.js` meldet ähnliche
+Namen als „Doppelt angemeldet?“ mit Gerät und letzter Verbindung.
 
 Behobene Fehler (14.12.2026, Test in 3BFP2/1):
 - Nach dem letzten „Verstanden!“ beim Start bekam nur dieses eine Handy den Rundenbeginn. Die Teamleitung sah weiter

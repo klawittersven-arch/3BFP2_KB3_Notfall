@@ -240,7 +240,7 @@ export const TIPP_NACH_MS = 15000;   // Tipp für die Teamleitung
 /* ===================== Hilfen ===================== */
 
 export function neuerStand() {
-  return { v: VERSION, phase: 'start', phasenNr: 0, personen: {}, entfernt: {}, rt: null, takt: { an: false }, jacke: null };
+  return { v: VERSION, phase: 'start', phasenNr: 0, personen: {}, entfernt: {}, weiter: {}, rt: null, takt: { an: false }, jacke: null };
 }
 
 function zufall(n) { return Math.floor(Math.random() * n); }
@@ -250,19 +250,133 @@ export const PHASEN = ['start', 'tag', 'takt1', 'takt2', 'taktergebnis', 'jacke'
 
 /* ===================== Personen ===================== */
 
-export function anmelden(st, id, name, bestaetigt, jetzt) {
+/* Doppelte Anmeldung verhindern (Test 3BFP2/2, 21.12.2026: „Angel“ in Chrome, später „Angel K.“ im Browser einer
+ * Scanner-App – zwei Einträge, zwei Teams). Ähnlich heißt: gleicher Vorname, wobei höchstens einer der beiden einen
+ * Anfangsbuchstaben hat („Angel“ ↔ „Angel K.“), oder ein Buchstabe Unterschied ab 4 Buchstaben („Jacy“ ↔ „Jacky“).
+ * „Lena K.“ und „Lena M.“ sind verschiedene Personen – dafür gibt es den Anfangsbuchstaben. */
+function namensTeile(n) {
+  const w = String(n || '').toLocaleLowerCase('de').replace(/[.]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const ini = w.length >= 2 && w[w.length - 1].length === 1 ? w.pop() : '';
+  return { vor: w.join(' '), ini };
+}
+function abstand(a, b) {   // Levenshtein (kurze Namen)
+  let vorher = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const zeile = [i];
+    for (let j = 1; j <= b.length; j++) zeile[j] = Math.min(vorher[j] + 1, zeile[j - 1] + 1, vorher[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    vorher = zeile;
+  }
+  return vorher[b.length];
+}
+export function namenAehnlich(a, b) {
+  const x = namensTeile(a), y = namensTeile(b);
+  if (!x.vor || !y.vor) return false;
+  if (x.ini && y.ini && x.ini !== y.ini) return false;
+  if (x.vor === y.vor) return true;
+  // Tippfehler-Regel nur für echte Namen (nur Buchstaben) – Testnamen wie „Person1“/„Person2“ sind verschieden
+  const nurBuchstaben = (t) => /^[\p{L} -]+$/u.test(t);
+  return nurBuchstaben(x.vor) && nurBuchstaben(y.vor) && Math.min(x.vor.length, y.vor.length) >= 4 && abstand(x.vor, y.vor) <= 1;
+}
+// Gibt es schon jemanden mit ähnlichem Namen? (ohne Ergänzungs-Bots) – erst gleicher Vorname, dann ein Buchstabe Unterschied
+export function aehnlicherName(st, id, name) {
+  const kandidaten = Object.keys(st.personen).filter((pid) => pid !== id && st.personen[pid].bot !== 'fuell' && namenAehnlich(name, st.personen[pid].name));
+  const vor = namensTeile(name).vor;
+  return kandidaten.find((pid) => namensTeile(st.personen[pid].name).vor === vor) || kandidaten[0] || null;
+}
+// Zusammengeführt: Zu welchem Eintrag gehört dieses Handy jetzt? (Kette höchstens 10 Schritte)
+function weiterleitung(st, id) {
+  let ziel = null, x = id;
+  for (let i = 0; i < 10 && st.weiter && st.weiter[x]; i++) { x = st.weiter[x]; if (st.personen[x]) ziel = x; }
+  return ziel;
+}
+
+// opt.aehnlichOk: „Nein, ich bin jemand anderes“ (ähnlicher Name ist eine andere Person)
+export function anmelden(st, id, name, bestaetigt, jetzt, opt = {}) {
   if (st.entfernt[id]) return { ok: false, grund: 'entfernt' };
+  // Dieses Handy wurde am Beamer mit einem anderen Eintrag zusammengeführt → still dorthin
+  const umzug = st.personen[id] ? null : weiterleitung(st, id);
+  if (umzug) {
+    const p = st.personen[umzug];
+    if (p.bot === 'ersatz') delete p.bot;   // ein Handy spielt wieder selbst
+    p.um = jetzt; p.da = jetzt;
+    return { ok: true, geraeteId: umzug, weiter: true };
+  }
   const klein = name.toLocaleLowerCase('de');
   const anderer = Object.keys(st.personen).find((pid) => pid !== id && String(st.personen[pid].name).toLocaleLowerCase('de') === klein);
   if (anderer && !bestaetigt) return { ok: false, grund: 'name', vorhanden: st.personen[anderer].name };
+  if (!anderer && !st.personen[id] && !opt.aehnlichOk) {
+    const aehnlich = aehnlicherName(st, id, name);
+    if (aehnlich) return { ok: false, grund: 'aehnlich', vorhanden: st.personen[aehnlich].name };
+  }
   const ziel = anderer || id;
   if (!st.personen[ziel]) {
     if (Object.keys(st.personen).length >= MAX_PERSONEN) return { ok: false, grund: 'voll' };
     st.personen[ziel] = { name, um: jetzt };
     if (st.rt && st.rt.gruppen.length) nachzuegler(st, ziel);
   }
+  if (anderer && st.personen[ziel].bot === 'ersatz') delete st.personen[ziel].bot;   // „Das bin ich“: Das Handy übernimmt wieder vom Bot
   st.personen[ziel].um = jetzt;
+  st.personen[ziel].da = jetzt;
   return { ok: true, geraeteId: ziel };
+}
+
+/* Wer ist da? Ein Handy gilt als „weg“, wenn es gerade nicht verbunden ist und sich seit WEG_MS nicht gemeldet hat.
+ * Beim Auslosen bleiben solche Einträge draußen (z. B. das alte Konto einer doppelt angemeldeten Person) – meldet sich
+ * das Handy wieder, kommt die Person automatisch ins kleinste Team (kontakt). */
+export const WEG_MS = 10 * 60000;
+export function istWeg(st, id, jetzt, online) {
+  const p = st.personen[id];
+  if (!p || p.bot || !online) return false;   // Bots spielen immer; ohne Angaben (Testseite) gelten alle als da
+  if (online.has(id)) return false;
+  return jetzt - (p.da || p.um || 0) > WEG_MS;
+}
+// Das Handy meldet sich (Verbindung, Abfrage, Meldung). nachruecken: ohne Team → ins kleinste Team.
+// Rückgabe: true, wenn die Person dadurch in ein Team gekommen ist.
+export function kontakt(st, id, jetzt, nachruecken = true) {
+  const p = st.personen[id];
+  if (!p) return false;
+  p.da = jetzt;
+  if (!nachruecken || p.bot === 'fuell' || !st.rt || !st.rt.gruppen.length || st.rt.gruppen.some((g) => g.mitglieder.includes(id))) return false;
+  nachzuegler(st, id);
+  return true;
+}
+// Lehrkraft: Person ohne Team ins kleinste Team setzen
+export function dazuSetzen(st, id) {
+  if (!st.personen[id] || !st.rt || !st.rt.gruppen.length || st.rt.gruppen.some((g) => g.mitglieder.includes(id))) return false;
+  nachzuegler(st, id);
+  return true;
+}
+
+/* Lehrkraft: „mit“ ist ein zweiter Eintrag derselben Person. „id“ bleibt (Name, Team, Rolle, Ergebnisse);
+ * Ergebnisse, die nur „mit“ hat, werden übernommen. Das Handy von „mit“ meldet sich danach still bei „id“ an
+ * (weiterleitung) und spielt dort weiter; ein Ersatz-Bot hört dann auf. Hat „id“ kein Team, nimmt es den Platz von „mit“ ein. */
+export function zusammenfuehren(st, id, mit, jetzt) {
+  const p = st.personen[id], q = st.personen[mit];
+  if (!p || !q || id === mit || p.bot === 'fuell' || q.bot === 'fuell') return false;
+  for (const k of ['tag', 'takt', 'o2']) if (!p[k] && q[k]) p[k] = q[k];
+  p.keineMedaille = !!(p.keineMedaille || q.keineMedaille);
+  p.um = Math.max(p.um || 0, q.um || 0);
+  p.da = Math.max(p.da || p.um || 0, q.da || q.um || 0);
+  delete st.personen[mit];
+  st.weiter = st.weiter || {};
+  for (const k of Object.keys(st.weiter)) if (st.weiter[k] === mit) st.weiter[k] = id;
+  st.weiter[mit] = id;
+  if (st.rt) {
+    const eigenes = st.rt.gruppen.find((g) => g.mitglieder.includes(id));
+    for (const g of st.rt.gruppen) {
+      if (!g.mitglieder.includes(mit)) continue;
+      if (!eigenes) {
+        // Platz (und Rolle in der Runde) von „mit“ übernehmen – Kennungen sind zufällig, Ersetzen im Text ist eindeutig
+        const tausch = (x) => JSON.parse(JSON.stringify(x).split(mit).join(id));
+        g.mitglieder = tausch(g.mitglieder); g.leitungen = tausch(g.leitungen); if (g.r) g.r = tausch(g.r);
+      } else {
+        g.mitglieder = g.mitglieder.filter((m) => m !== mit);
+        antreten(g, jetzt);
+      }
+    }
+    if (eigenes && st.rt.vorbereitet && !st.rt.laeuft) rundeVorbereiten(st, st.rt.runde);   // Rollen passen wieder (wie bei „Bot dazu“)
+  }
+  return true;
 }
 
 export function entfernen(st, id, jetzt = Date.now()) {
@@ -1170,7 +1284,7 @@ export function handyAnsicht(st, id, jetzt) {
 export function beamerAnsicht(st, jetzt, online) {
   const personen = Object.keys(st.personen).map((id) => {
     const p = st.personen[id];
-    return { id, name: p.name, bot: p.bot || null, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false };
+    return { id, name: p.name, bot: p.bot || null, tag: p.tag || null, takt: p.takt || null, o2: p.o2 || null, keineMedaille: !!p.keineMedaille, online: online ? online.has(id) : false, weg: istWeg(st, id, jetzt, online), zuletzt: p.da || p.um || 0 };
   });
   let rt = null;
   if (st.rt) {
@@ -1198,7 +1312,8 @@ export function beamerAnsicht(st, jetzt, online) {
 
 /* ===================== Lehrkraft ===================== */
 
-export function lehrer(st, m, jetzt) {
+// online: Kennungen der Handys, die gerade verbunden sind (nur für „einteilen“; ohne Angabe gelten alle als da)
+export function lehrer(st, m, jetzt, online) {
   switch (m && m.typ) {
     case 'phase': {
       if (!PHASEN.includes(m.phase)) return false;
@@ -1209,13 +1324,15 @@ export function lehrer(st, m, jetzt) {
     }
     case 'takt': st.takt.an = !!m.an; return true;
     case 'jacke': st.jacke = m.start ? { start: jetzt } : null; return true;
-    case 'einteilen': einteilen(st, Object.keys(st.personen)); return true;
+    case 'einteilen': einteilen(st, Object.keys(st.personen).filter((id) => !istWeg(st, id, jetzt, online))); return true;
     case 'verschieben': return verschieben(st, String(m.id || ''));
     case 'runde': return rundeVorbereiten(st, Number(m.nr));
     case 'start': return rundeStarten(st, jetzt);
     case 'stopp': return rundeBeenden(st, jetzt);
     case 'medaille': { const p = st.personen[String(m.id || '')]; if (!p) return false; p.keineMedaille = !!m.keine; return true; }
     case 'entfernen': return entfernen(st, String(m.id || ''), jetzt);
+    case 'zusammen': return zusammenfuehren(st, String(m.id || ''), String(m.mit || ''), jetzt);
+    case 'dazu': return dazuSetzen(st, String(m.id || ''));
     case 'botDazu': return botDazu(st, String(m.id || ''), jetzt);
     case 'botWeg': return botWeg(st, String(m.id || ''));
     case 'botAn': return botUmschalten(st, String(m.id || ''), true);
